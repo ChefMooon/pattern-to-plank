@@ -1,0 +1,7 @@
+# Example header file for hosts that support a _headers-style format.
+# Copy/adapt rules into the provider's configuration; this file is not deployed automatically.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-REPLACE_WITH_SHA256_OF_EXACT_INLINE_THEME_BOOTSTRAP'; connect-src 'self'
