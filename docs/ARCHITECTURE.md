@@ -166,7 +166,9 @@ build tooling, with TypeScript enforcing source types.
 
 `@chefmooon/cutlist-core` (pinned to 0.1.1) lays strips out on stock boards and
 verifies each layout, and supplies the unit conversions. Only
-`src/domain/cutting-board/cutlist-adapter.ts` calls its optimizer: it locks
+`src/domain/cutting-board/cutlist-adapter.ts` calls its optimizer: it lays out
+each species once per thickness its strips are milled to, so that a stock board
+is planed to one thickness, locks
 grain, sets the package's edge trim to 0 because allowances are already in each
 strip size, and gives unpriced stock a stand-in price that only ranks layouts and
 is never shown.

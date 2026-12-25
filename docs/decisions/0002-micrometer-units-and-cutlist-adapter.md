@@ -23,13 +23,16 @@ stored. Each value is converted before sizes are added, and fit comparisons have
 no tolerance.
 
 `src/domain/cutting-board/cutlist-adapter.ts` builds one sheet problem per
-species, in eighths of a um, and returns results in um:
+species and milled thickness, in eighths of a um, and returns results in um. A
+stock board is planed to one thickness before it is cut, and in edge grain that
+thickness is a strip's finished width plus jointing, so strips of different
+widths never share a board:
 
 - A part's length is the finished length plus end trim.
 - A part's width is the rip width: the strip's finished width plus jointing in
   face grain, or the board's finished thickness plus flattening in edge grain.
   The other of those two sums is the stock thickness the strip needs, which
-  `validation.ts` checks itself.
+  `validation.ts` checks itself and the adapter groups the strips by.
 - Saw kerf is `SheetProblem.kerf`.
 - `SheetProblem.trim` is 0. Passing end trim there would also take it off the
   stock width.
