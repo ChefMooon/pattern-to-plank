@@ -23,6 +23,8 @@ try {
     const page = await context.newPage()
     await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'))
     await page.goto(`${origin}${SCREEN.route}`, { waitUntil: 'domcontentloaded', timeout: 90000 })
+    // An empty device opens on the starter picker.
+    await page.getByRole('button', { name: SCREEN.heading }).click()
     await page.getByRole('heading', { name: SCREEN.heading }).waitFor()
     await page.evaluate(() => document.fonts.ready)
     const actual = await page.evaluate(() => document.documentElement.style.colorScheme)
