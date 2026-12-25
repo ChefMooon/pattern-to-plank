@@ -17,7 +17,8 @@ installing shared providers and route-level error and not-found components.
 
 There are six routes: `/` (the board designer), `/recipe` (the build recipe and
 its print layout), `/updates` (the changelog and post list), `/updates/$slug` (one
-post), `/about` and `/components`.
+post), `/about` and `/components`. The header navigation links every page except
+`/components`, the component showcase, which is opened by its address.
 
 The code for boards is split in two. `src/domain/` is plain TypeScript with no
 React: `src/domain/shared/` holds units, species, allowances, ids and versioned
@@ -72,8 +73,8 @@ in `src/styles/` and load through `src/index.css`.
 `src/main.tsx` into `#root`. The theme provider applies the selected system,
 light, or dark state while `src/routes/__root.tsx` renders the skip link,
 `SiteHeader`, main landmark with `<Outlet />`, `SiteFooter`, and devtools.
-`SiteHeader` maps the typed route links from `src/components/nav-items.ts` and
-includes the theme toggle. `SiteFooter` provides the shared footer landmark.
+`SiteHeader` holds the `Pattern to Plank` link to `/`, the main navigation built
+from the typed route links in `src/components/nav-items.ts`, and the theme toggle. `SiteFooter` provides the shared footer landmark.
 
 TanStack Router maps file routes to generated route definitions. Internal
 navigation uses TanStack `Link`; route modules supply head metadata. The
@@ -216,7 +217,7 @@ header configuration.
 
 Use Phosphor (`@phosphor-icons/react`) as the default icon library. Hide decorative icons from assistive technology and give icon-only controls accessible names.
 
-The component showcase is kept for now and decided later. The theme tokens are Bench Slate, described in [`DESIGN.md`](DESIGN.md); light `--border-control` is `#848780`, dark `--border-control` is `#6f7885` and light `--success` is `#18784e`, set for contrast. `public/icons.svg` is an unused optional sprite, and `public/favicon.svg` is a placeholder.
+The component showcase is kept for now, reachable only at `/components`, and decided later. The theme tokens are Bench Slate, described in [`DESIGN.md`](DESIGN.md); light `--border-control` is `#848780`, dark `--border-control` is `#6f7885` and light `--success` is `#18784e`, set for contrast. `public/icons.svg` is an unused optional sprite, and `public/favicon.svg` is a placeholder.
 
 ## Routes, errors, and not-found pages
 
@@ -249,7 +250,7 @@ Use `Skeleton` to approximate the size of pending content and announce loading
 on its containing region. `Separator` represents a thematic break and can be
 hidden from assistive technology when used decoratively.
 
-The `/components` route demonstrates these pieces and can be removed with its navigation link if the app no longer needs the showcase.
+The `/components` route demonstrates these pieces. It is not in the header navigation; open it by its address. It can be removed if the app no longer needs the showcase.
 
 ### Dropdown menus
 

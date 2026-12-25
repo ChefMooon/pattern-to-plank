@@ -5,5 +5,4 @@ export const navItems = linkOptions([
   { to: '/recipe', label: 'Recipe' },
   { to: '/updates', label: 'Updates' },
   { to: '/about', label: 'About' },
-  { to: '/components', label: 'Components' },
 ])

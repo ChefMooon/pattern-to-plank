@@ -1,10 +1,12 @@
 .app-shell { display: flex; min-height: 100vh; flex-direction: column; }
-.skip-link { position: fixed; z-index: var(--z-skip); top: var(--space-4); left: var(--space-4); transform: translateY(-200%); border-radius: var(--radius); background: var(--surface); padding: var(--space-2) var(--space-4); }
+.skip-link { position: fixed; z-index: var(--z-skip); top: var(--space-4); left: var(--space-4); transform: translateY(-200%); border: 1px solid var(--border-control); border-radius: var(--radius); background: var(--surface); padding: var(--space-2) var(--space-4); }
 .skip-link:focus { transform: translateY(0); }
-.site-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); border-bottom: 1px solid var(--border); background: var(--surface); padding: var(--space-4); }
+.site-header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); background: var(--surface); padding: var(--space-3) var(--space-4); }
+.site-header .button { position: relative; margin-left: auto; }
+.site-brand { display: inline-flex; min-height: 2rem; align-items: center; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .nav-links, .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.nav-link { text-decoration: none; }
-.nav-link:hover { text-decoration: underline; }
+.nav-link { display: inline-flex; min-height: 2rem; align-items: center; padding-block: var(--space-1); text-decoration: none; }
+@media (hover: hover) { .site-brand:hover, .nav-link:hover { text-decoration: underline; } }
 .nav-link[aria-current="page"] { font-weight: 700; }
 .page-content { width: min(100% - 3rem, 72rem); flex: 1; margin-inline: auto; padding-block: var(--space-8); }
 .page-content--workspace { width: 100%; max-width: 90rem; padding: 0; }
@@ -16,7 +18,12 @@
 .state-panel { display: grid; max-width: 36rem; gap: var(--space-4); margin-inline: auto; padding-block: 3rem; }
 .eyebrow { color: var(--muted-foreground); font-weight: 600; }
 .text-muted { color: var(--muted-foreground); }
-@media (max-width: 480px) {
-  .site-nav { gap: var(--space-2); padding: var(--space-3); }
-  .nav-links { gap: var(--space-2) var(--space-3); }
+@media (max-width: 37.5rem) {
+  /* The app name takes the first row; the links and the icon-only theme button share the second. */
+  .site-header { gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-3); }
+  .site-brand { flex-basis: 100%; }
+  .site-nav { flex: 1; min-width: 0; font-size: 0.875rem; }
+  .nav-links { gap: var(--space-1) var(--space-3); }
+  .site-header .button { width: 2rem; padding: 0; }
+  .site-header .button span { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }

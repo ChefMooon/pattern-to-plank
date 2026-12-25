@@ -48,11 +48,13 @@ test('the keyboard reaches the header controls and switches the theme', async ({
   await page.goto('/updates')
   await expect(page.getByRole('heading', { name: 'Updates', level: 1 })).toBeVisible()
   const navigation = page.getByRole('navigation', { name: 'Main navigation' })
-  const themeToggle = navigation.getByRole('button', { name: /^Theme:/ })
+  const themeToggle = page.getByRole('banner').getByRole('button', { name: /^Theme:/ })
 
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused()
-  for (const name of ['Designer', 'Recipe', 'Updates', 'About', 'Components']) {
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Pattern to Plank' })).toBeFocused()
+  for (const name of ['Designer', 'Recipe', 'Updates', 'About']) {
     await page.keyboard.press('Tab')
     await expect(navigation.getByRole('link', { name })).toBeFocused()
   }
