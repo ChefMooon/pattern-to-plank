@@ -34,6 +34,24 @@
 .recipe__step { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); border-top: 1px solid var(--border); padding-top: var(--space-3); }
 .recipe__step-number { color: var(--muted-foreground); font-weight: 600; }
 
+/* The drawing is wider than its card below about 39rem; see its minimum width above. */
+.recipe__swipe { display: none; }
+@media screen and (max-width: 41rem) { .recipe__swipe { display: inline; } }
+@media (pointer: coarse) { .recipe-toolbar__units .button { min-width: 2.75rem; } }
+/* Phones: every column of the tables fits, so a strip can be read across without scrolling. */
+@media screen and (max-width: 37.5rem) {
+  .recipe__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .recipe__size { grid-column: 1 / -1; }
+  .recipe__table { font-size: 0.8125rem; }
+  .recipe__table th, .recipe__table td { padding: var(--space-2) 0.3125rem; }
+  .recipe__table thead th { font-size: 0.6875rem; line-height: 1.3; }
+  .recipe__table td.mono { font-size: 0.75rem; white-space: normal; }
+}
+@media screen and (max-width: 23rem) {
+  .page-content:has(.recipe) { width: calc(100% - 1rem); }
+  .recipe__table th, .recipe__table td { padding-inline: 0.1875rem; }
+}
+
 /* Paper layout. base.css makes every page print black on white. */
 @media print {
   @page { margin: 12mm; }

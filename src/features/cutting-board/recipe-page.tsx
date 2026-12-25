@@ -80,8 +80,8 @@ function Recipe({ recipe }: { recipe: BoardRecipeResult }) {
     <>
       <dl className="recipe__facts">
         <div><dt>Grain</dt><dd>{summary.grain === 'face' ? 'Face grain' : 'Edge grain'}</dd></div>
-        <div><dt>Finished size (L × W × T)</dt><dd className="mono">{sizes(summary.finishedLengthUm, summary.finishedWidthUm, summary.finishedThicknessUm)}</dd></div>
-        <div><dt>Rough glue-up size (L × W × T)</dt><dd className="mono">{sizes(summary.roughLengthUm, summary.roughWidthUm, summary.roughThicknessUm)}</dd></div>
+        <div className="recipe__size"><dt>Finished size (L × W × T)</dt><dd className="mono">{sizes(summary.finishedLengthUm, summary.finishedWidthUm, summary.finishedThicknessUm)}</dd></div>
+        <div className="recipe__size"><dt>Rough glue-up size (L × W × T)</dt><dd className="mono">{sizes(summary.roughLengthUm, summary.roughWidthUm, summary.roughThicknessUm)}</dd></div>
         {ALLOWANCES.map((key) => (
           <div key={key}><dt>{ALLOWANCE_INFO[key].label}</dt><dd className="mono">{size(design.allowances[key])}</dd></div>
         ))}
@@ -168,7 +168,7 @@ function Recipe({ recipe }: { recipe: BoardRecipeResult }) {
 
       <section className="recipe__section">
         <h2>Stock layouts</h2>
-        <p className="text-muted">Hatched areas are offcuts.</p>
+        <p className="text-muted">Hatched areas are offcuts.<span className="recipe__swipe"> Swipe a drawing sideways to see the whole board.</span></p>
         {stockLayouts.flatMap((layout) => {
           const material = materialList.find((entry) => entry.speciesId === layout.speciesId)!
           return layout.plans.map((plan, index) => (
