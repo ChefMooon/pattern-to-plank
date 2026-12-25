@@ -142,6 +142,34 @@ test.describe('on a phone', () => {
     expect(after.height).toBeGreaterThan(before.height + 25)
   })
 
+  test('designs can be copied, renamed, exported, deleted, imported and opened by touch', async ({ page }) => {
+    await startPrep(page)
+    await page.getByRole('button', { name: 'Designs' }).tap()
+    const dialog = page.getByRole('dialog', { name: 'Designs' })
+    const titles = dialog.getByRole('list', { name: 'Saved designs' }).getByRole('heading', { level: 4 })
+    const row = (name: string) => dialog.getByRole('listitem', { name, exact: true })
+
+    await row(PREP).getByRole('button', { name: 'Duplicate' }).tap()
+    await row(`${PREP} (copy)`).getByRole('button', { name: 'Rename' }).tap()
+    await dialog.getByLabel('Design name').fill('Shop copy')
+    await dialog.getByRole('button', { name: 'Save' }).tap()
+    await expect(titles).toHaveText([PREP, 'Shop copy'])
+
+    const downloading = page.waitForEvent('download')
+    await row('Shop copy').getByRole('button', { name: 'Export JSON' }).tap()
+    const file = await (await downloading).path()
+    await row('Shop copy').getByRole('button', { name: 'Delete' }).tap()
+    await dialog.getByRole('button', { name: 'Confirm' }).tap()
+    await expect(titles).toHaveText([PREP])
+
+    const choosing = page.waitForEvent('filechooser')
+    await dialog.getByRole('button', { name: 'Import JSON' }).tap()
+    await (await choosing).setFiles(file)
+    await row('Shop copy').getByRole('button', { name: 'Open' }).tap()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('heading', { level: 1, name: 'Shop copy' })).toBeVisible()
+  })
+
   test('the recipe tables fit and the drawings say they can be swiped', async ({ page }) => {
     await startPrep(page)
     await page.goto('/recipe')
