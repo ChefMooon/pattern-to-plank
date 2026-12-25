@@ -4,30 +4,17 @@ import {
   UM_PER_INCH,
   verifySheetPlan,
   type PlanWarning,
+  type Rect,
+  type SheetCutTree,
   type SheetPart,
   type SheetPlan,
   type SheetProblem,
   type VerificationError,
 } from '@chefmooon/cutlist-core'
+import { FIT_TOLERANCE_UM } from './geometry'
+import type { LumberStock, RoughStrip, SpeciesLayoutInput } from './types'
 
-export type RoughStrip = {
-  lengthUm: number
-  ripWidthUm: number
-}
-
-export type LumberStock = {
-  lengthUm: number
-  widthUm: number
-  thicknessUm?: number
-  /** Price per board. Missing, null or 0 means unpriced. */
-  priceCents?: number | null
-}
-
-export type SpeciesLayoutInput = {
-  speciesId: string
-  strips: RoughStrip[]
-  stock: LumberStock
-}
+export type { LumberStock, RoughStrip, SpeciesLayoutInput }
 
 /** A sheet plan without the package's cost, which is synthetic for unpriced stock. */
 export type StockPlan = Omit<SheetPlan, 'cost'>
@@ -79,9 +66,29 @@ function syntheticPrice({ widthUm, lengthUm }: LumberStock): number {
   return Math.max(1, Math.round((widthUm * lengthUm) / (UM_PER_INCH * UM_PER_INCH)))
 }
 
+// Offcuts are cut back to the true stock size, which leaves out the fit tolerance.
+function clip({ x, y, width, height }: Rect, stock: LumberStock): Rect {
+  return { x, y, width: Math.max(0, Math.min(width, stock.widthUm - x)), height: Math.max(0, Math.min(height, stock.lengthUm - y)) }
+}
+
+function clipTree(node: SheetCutTree, stock: LumberStock): SheetCutTree {
+  if (node.type === 'cut') return { ...node, before: clipTree(node.before, stock), after: clipTree(node.after, stock) }
+  return node.type === 'offcut' ? { ...node, rect: clip(node.rect, stock) } : node
+}
+
 // Copies fields by name so that `cost` is left behind.
-function toStockPlan({ stockId, stockCount, ownedUsed, usedArea, wasteArea, layout, placements, cutTree, offcuts }: SheetPlan): StockPlan {
-  return { stockId, stockCount, ownedUsed, usedArea, wasteArea, layout, placements, cutTree, offcuts }
+function toStockPlan({ stockId, stockCount, ownedUsed, usedArea, layout, placements, cutTree, offcuts }: SheetPlan, stock: LumberStock): StockPlan {
+  return {
+    stockId,
+    stockCount,
+    ownedUsed,
+    usedArea,
+    wasteArea: Math.max(0, stock.widthUm * stock.lengthUm - usedArea),
+    layout,
+    placements,
+    cutTree: clipTree(cutTree, stock),
+    offcuts: offcuts.map((rect) => clip(rect, stock)).filter((rect) => rect.width > 0 && rect.height > 0),
+  }
 }
 
 export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesLayoutInput & { kerfUm: number }): SpeciesLayout {
@@ -92,8 +99,8 @@ export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesL
     parts,
     stock: [{
       id: speciesId,
-      length: stock.lengthUm,
-      width: stock.widthUm,
+      length: stock.lengthUm + FIT_TOLERANCE_UM,
+      width: stock.widthUm + FIT_TOLERANCE_UM,
       thickness: stock.thicknessUm,
       price: isPriced ? stock.priceCents! : syntheticPrice(stock),
     }],
@@ -110,7 +117,7 @@ export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesL
   return {
     speciesId,
     parts,
-    plans: result.plans.map(toStockPlan),
+    plans: result.plans.map((plan) => toStockPlan(plan, stock)),
     warnings: result.warnings,
     verification: {
       valid: result.verification.valid && independent.valid,
