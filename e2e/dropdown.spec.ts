@@ -132,9 +132,9 @@ test('dark menu hover is visibly distinct from its surface', async ({ page }) =>
   const item = menu.getByRole('menuitem', { name: 'About this app' })
   await item.hover()
   const surface = await menu.evaluate((element) => getComputedStyle(element).backgroundColor)
-  const hover = await item.evaluate((element) => getComputedStyle(element).backgroundColor)
-  expect(hover).not.toBe(surface)
-  expect(hover).not.toBe('rgba(0, 0, 0, 0)')
+  // Reduced motion leaves a 0.01ms transition, so the color is still the old one until the next frame.
+  await expect(item).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(item).not.toHaveCSS('background-color', surface)
   await page.screenshot({ path: test.info().outputPath('dropdown-dark-hover.png') })
 })
 
