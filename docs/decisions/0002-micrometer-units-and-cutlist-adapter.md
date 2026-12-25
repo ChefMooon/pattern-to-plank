@@ -26,14 +26,13 @@ no tolerance.
 species and milled thickness, in eighths of a um, and returns results in um. A
 stock board is planed to one thickness before it is cut, and in edge grain that
 thickness is a strip's finished width plus jointing, so strips of different
-widths never share a board:
+widths take different boards unless their widths nearly match:
 
 - A part's length is the finished length plus end trim.
 - A part's width is the rip width: the strip's finished width plus jointing in
   face grain, or the board's finished thickness plus flattening in edge grain.
   The other of those two sums is the stock thickness the strip needs, which
-  `validation.ts` checks itself and the adapter groups the strips by, in whole
-  um as the recipe lists it.
+  `validation.ts` checks itself and the adapter groups the strips by.
 - Part ids sort widest first, because the package places parts of one length in
   id order and this order usually needs the fewest boards. It is not always the
   minimum: a tight fit can still take one board more.
@@ -42,6 +41,15 @@ widths never share a board:
   stock width.
 - Every part has `grainLocked: true`, so no strip is rotated across the grain.
 - The offset allowance is not used.
+
+Strips whose required thicknesses differ by no more than 0.05 mm (50 um) can
+share a board, which is planed to the thickest of them; jointing removes the
+difference (owner decision, 2026-12-25). Boards are taken from the thickest
+strip down, and each serves only the strips within 0.05 mm of its own
+thickness, so the tolerance does not chain: 31.7 mm, 1 1/4" (31.75 mm) and
+31.8 mm strips take two boards. The recipe lists each strip at its board's
+thickness. The tolerance only groups strips; checks against the stock size have
+none.
 
 Stock with no price, or a price of 0, is given a synthetic price in proportion
 to its face area (its area in square inches, rounded, at least 1) so that the
