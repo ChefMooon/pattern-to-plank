@@ -1,5 +1,7 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createBlankDesign, EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
 import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
@@ -7,12 +9,17 @@ import { parseDesignImport, serializeDesignExport, STORAGE_KEY, type DesignLibra
 import { BoardEditorPage } from './board-editor-page'
 import { BoardStoreProvider } from './board-store'
 
+// The page links to the recipe, so it needs a router around it.
+const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+const wrapper = ({ children }: { children: ReactNode }) => <RouterContextProvider router={router}>{children}</RouterContextProvider>
+
 function open() {
   const user = userEvent.setup({ applyAccept: false })
   const view = render(
     <BoardStoreProvider>
       <BoardEditorPage />
     </BoardStoreProvider>,
+    { wrapper },
   )
   return { user, ...view }
 }

@@ -21,3 +21,39 @@ a { color: inherit; }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
+/* Paper is black on white whatever the theme. */
+@media print {
+  @page { background: #fff; }
+  :root, :root.dark {
+    /* The theme also sets color-scheme inline on <html>, which only !important overrides. A dark
+       scheme paints the page margins dark. */
+    color-scheme: light !important;
+    --background: #fff;
+    --surface: #fff;
+    --surface-subtle: #fff;
+    --surface-hover: #fff;
+    --well: #fff;
+    --muted: #fff;
+    --accent-subtle: #fff;
+    --foreground: #000;
+    --text-secondary: #000;
+    --muted-foreground: #000;
+    --border: #000;
+    --border-strong: #000;
+    --border-control: #000;
+    --primary: #000;
+    --primary-foreground: #fff;
+    --danger: #000;
+    --success: #000;
+    --warning: #000;
+    --info-surface: #fff;
+    --info-border: #000;
+    --success-surface: #fff;
+    --success-border: #000;
+    --warning-surface: #fff;
+    --warning-border: #000;
+    --error-surface: #fff;
+    --error-border: #000;
+  }
+  html, body { min-width: 0; background: #fff !important; color: #000 !important; }
+}

@@ -1,0 +1,214 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { navItems } from '@/components/nav-items'
+import { EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
+import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
+import { STORAGE_KEY } from '@/domain/shared/storage'
+import { umFromInches, umFromMillimeters } from '@/domain/shared/units'
+import { BoardEditorPage } from './board-editor-page'
+import { BoardStoreProvider } from './board-store'
+import { RecipePage } from './recipe-page'
+
+const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RouterContextProvider router={router}>
+    <BoardStoreProvider>{children}</BoardStoreProvider>
+  </RouterContextProvider>
+)
+
+function open(page: ReactNode = <RecipePage />) {
+  const user = userEvent.setup()
+  render(page, { wrapper })
+  return user
+}
+
+/** Saves the prep board, with changes, as the open design. */
+function seed(change: (design: CuttingBoardDesignV1) => void = () => {}) {
+  const design = EXAMPLE_BOARDS[0].create()
+  change(design)
+  const raw = JSON.stringify({ schemaVersion: 1, activeDesignId: design.id, designs: [design] })
+  localStorage.setItem(STORAGE_KEY, raw)
+  return raw
+}
+
+const thinStock = (design: CuttingBoardDesignV1) => {
+  design.stockBySpecies.walnut.thicknessUm = umFromInches(0.5)
+}
+
+const table = (name: string) => screen.getByRole('table', { name })
+const rows = (name: string) => within(table(name)).getAllByRole('row')
+const drawings = () => screen.queryAllByRole('img')
+const steps = () => within(screen.getByRole('list', { name: 'Build steps' })).getAllByRole('listitem')
+const printButton = () => screen.getByRole('button', { name: 'Print recipe' })
+const text = () => document.body.textContent!
+
+beforeEach(() => localStorage.clear())
+afterEach(() => vi.restoreAllMocks())
+
+describe('recipe page', () => {
+  it('shows the whole recipe for a buildable board and prints it', async () => {
+    seed()
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    const user = open()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Walnut & Maple Prep Board' })).toBeInTheDocument()
+    // A header row and nine strips.
+    expect(rows('Strip list')).toHaveLength(10)
+    // A header row, three species and the total.
+    expect(rows('Material needed')).toHaveLength(5)
+    expect(steps()).toHaveLength(8)
+    expect(steps()[0]).toHaveTextContent('01Mill stock to thickness')
+    expect(steps()[7]).toHaveTextContent('08Finish')
+    expect(drawings().length).toBeGreaterThanOrEqual(3)
+    expect(drawings()[0]).toHaveAccessibleName(/^Black Walnut board 1 of \d+: \d+ strips? placed on 48" by 6" stock$/)
+
+    const patterns = [...document.querySelectorAll('pattern')].map((pattern) => pattern.id)
+    expect(new Set(patterns).size).toBe(drawings().length)
+    expect(drawings()[0]!.querySelectorAll('.stock-layout__offcut').length).toBeGreaterThan(0)
+
+    expect(printButton()).toBeEnabled()
+    await user.click(printButton())
+    expect(print).toHaveBeenCalledTimes(1)
+  })
+
+  it('notes that the offset allowance is for end-grain boards', () => {
+    seed()
+    open()
+
+    expect(screen.getByText('Offset allowance applies to end-grain boards (future milestone).')).toBeInTheDocument()
+  })
+
+  // Browsers cap a font size at 10,000px, far below a label's size in um, so labels are scaled up.
+  it('sizes drawing labels to the stock without passing the font size cap', () => {
+    seed()
+    open()
+
+    const label = drawings()[0]!.querySelector('text')!
+    const fontSize = Number(label.getAttribute('font-size'))
+    const scale = Number(/scale\(([\d.]+)\)/.exec(label.getAttribute('transform') ?? '')?.[1])
+    expect(fontSize).toBeLessThanOrEqual(10_000)
+    expect(fontSize * scale).toBeCloseTo(1_219_200 / 48)
+  })
+
+  it('explains an unbuildable board and withholds the plan', () => {
+    seed(thinStock)
+    open()
+
+    expect(screen.getByText('This board cannot be built yet')).toBeInTheDocument()
+    expect(screen.getByText('Not buildable yet', { selector: '.badge' })).toBeInTheDocument()
+    expect(text()).toMatch(/Black Walnut stock is 1\/2" thick/)
+    expect(screen.getByRole('link', { name: 'Return to Designer' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('heading', { level: 1, name: 'Walnut & Maple Prep Board' })).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Build steps' })).not.toBeInTheDocument()
+    expect(drawings()).toHaveLength(0)
+    expect(printButton()).toBeDisabled()
+  })
+
+  it('warns about short pieces', () => {
+    seed((design) => {
+      design.finishedLengthUm = umFromInches(10)
+    })
+    open()
+
+    expect(screen.getByText('Safety and shop notices').closest('.alert')).toHaveTextContent(/Pieces under 12" are unsafe/)
+  })
+
+  it('shows no price that the user did not enter', () => {
+    seed()
+    open()
+
+    const body = rows('Material needed').slice(1)
+    for (const row of body) expect(row).toHaveTextContent('Price not set')
+    expect(text()).not.toContain('$')
+  })
+
+  it('marks a total that leaves out unpriced species', () => {
+    seed((design) => {
+      design.stockBySpecies.walnut.priceCents = 2450
+    })
+    open()
+
+    const [, walnut, maple, , total] = rows('Material needed')
+    const boards = Number(within(walnut!).getAllByRole('cell')[1]!.textContent)
+    const cost = `$${(boards * 24.5).toFixed(2)}`
+    expect(walnut).toHaveTextContent(cost)
+    expect(maple).toHaveTextContent('Price not set')
+    expect(total).toHaveTextContent(`${cost} (excludes unpriced species)`)
+  })
+
+  it.each([
+    ['20.3 mm', umFromMillimeters(20.3), '≈13/16"'],
+    ['1.1 in', umFromInches(1.1), '≈1\u00A01/8"'],
+  ])('marks a rounded %s strip in the strip list and the steps', (_name, widthUm, shown) => {
+    seed((design) => {
+      design.grain = 'face'
+      design.strips[0]!.widthUm = widthUm
+    })
+    open()
+
+    expect(rows('Strip list')[1]!.textContent).toContain(shown)
+    expect(steps()[3]!.textContent).toContain(`1. Black Walnut ${shown}`)
+  })
+
+  it('writes nothing on an empty device, even when the unit changes', async () => {
+    const write = vi.spyOn(Storage.prototype, 'setItem')
+    const user = open()
+
+    await user.click(screen.getByRole('button', { name: 'mm' }))
+
+    expect(screen.getByRole('button', { name: 'mm' })).toHaveAttribute('aria-pressed', 'true')
+    expect(rows('Strip list')[1]).toHaveTextContent('38.1 mm')
+    expect(screen.getByRole('status')).toHaveTextContent('Units set to millimetres.')
+    expect(write).not.toHaveBeenCalled()
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('saves the unit of a saved design', async () => {
+    seed()
+    const user = open()
+
+    await user.click(screen.getByRole('button', { name: 'mm' }))
+
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).designs[0].unit).toBe('mm')
+    expect(rows('Strip list')[1]).toHaveTextContent('38.1 mm')
+  })
+
+  it('says the board is not the saved design when saved data cannot be read', async () => {
+    localStorage.setItem(STORAGE_KEY, '{not json')
+    const user = open()
+
+    const notice = screen.getByText('Your saved data was not changed').closest('.alert')!
+    expect(notice).toHaveTextContent('The board shown here is not your saved design.')
+    expect(within(notice as HTMLElement).getByRole('link', { name: 'Go to the Designer' })).toHaveAttribute('href', '/')
+
+    await user.click(screen.getByRole('button', { name: 'mm' }))
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('{not json')
+  })
+})
+
+describe('ways to the recipe', () => {
+  it('is in the main navigation', () => {
+    expect(navItems.map((item) => `${item.label} ${item.to}`)).toContain('Recipe /recipe')
+  })
+
+  it.each([
+    ['Buildable', undefined],
+    ['Not buildable', thinStock],
+  ])('is linked from the designer with a %s badge', (badge, change) => {
+    seed(change)
+    open(<BoardEditorPage />)
+
+    expect(screen.getByRole('link', { name: 'View & print recipe' })).toHaveAttribute('href', '/recipe')
+    expect(screen.getByText(badge, { selector: '.badge' })).toBeInTheDocument()
+  })
+
+  it('is not linked before a board is shown', () => {
+    open(<BoardEditorPage />)
+
+    expect(screen.queryByRole('link', { name: 'View & print recipe' })).not.toBeInTheDocument()
+  })
+})

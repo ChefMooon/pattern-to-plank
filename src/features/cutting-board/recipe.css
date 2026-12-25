@@ -1,0 +1,53 @@
+/* The recipe page, on screen and on paper. Screen colors come from tokens.css. */
+.recipe { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+.recipe h1 { overflow-wrap: anywhere; font-size: 1.75rem; line-height: 1.2; }
+.recipe h2 { font-size: 1.25rem; }
+.recipe h3 { font-size: 1rem; }
+.recipe .alert ul { margin: var(--space-2) 0 0; padding-left: 1.25rem; }
+.recipe__alert-title { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.recipe-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.recipe-toolbar__units { display: flex; gap: var(--space-1); }
+.recipe-toolbar__units .button { min-width: 2.5rem; }
+.recipe__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3) var(--space-6); margin: 0; }
+.recipe__facts dt { color: var(--muted-foreground); font-size: 0.8125rem; }
+.recipe__facts dd { margin: 0; }
+.recipe__section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+/* The padding keeps outlines at the edges from being cut off. */
+.recipe__scroll { overflow-x: auto; padding: 2px; }
+.recipe__table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 0.875rem; text-align: start; }
+.recipe__table th, .recipe__table td { border: 1px solid var(--border); padding: var(--space-2) var(--space-3); text-align: start; vertical-align: top; }
+.recipe__table thead th { background: var(--surface-subtle); }
+.recipe__table td.mono { white-space: nowrap; }
+.recipe__table tfoot td:nth-child(4) { white-space: normal; }
+
+.stock-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--space-3); }
+/* The drawing scales its labels with itself: the minimum width keeps them at least 12px. */
+.stock-layout__svg { width: 100%; min-width: 36rem; max-width: 48rem; height: auto; overflow: visible; fill: var(--foreground); }
+.stock-layout__board { fill: var(--surface-subtle); }
+.stock-layout__offcut, .stock-layout__part, .stock-layout__outline { stroke: var(--foreground); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.stock-layout__part { fill: var(--accent-subtle); }
+.stock-layout__outline { fill: none; }
+.stock-layout__hatch { stroke: var(--muted-foreground); }
+.stock-layout__cuts { margin: 0; padding-left: 1.25rem; font-size: 0.875rem; }
+
+.recipe__steps { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.recipe__step { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); border-top: 1px solid var(--border); padding-top: var(--space-3); }
+.recipe__step-number { color: var(--muted-foreground); font-weight: 600; }
+
+/* Paper layout. base.css makes every page print black on white. */
+@media print {
+  @page { margin: 12mm; }
+  /* Header, skip link, footer and devtools are all siblings of the main content. */
+  .app-shell:has(.recipe) { min-height: 0; }
+  .app-shell:has(.recipe) > :not(main), .recipe-toolbar, .recipe__return { display: none !important; }
+  body:has(.recipe) { min-height: 0; }
+  .page-content:has(.recipe) { width: 100%; padding: 0; }
+  .recipe { gap: var(--space-4); }
+  .recipe__scroll { overflow: visible; padding: 1px; }
+  .recipe__table { font-size: 0.75rem; }
+  .recipe__table th, .recipe__table td { padding: var(--space-1) var(--space-2); }
+  .recipe__table td.mono { white-space: normal; }
+  .recipe__table tr, .stock-layout, .recipe__step, .recipe .alert { break-inside: avoid; }
+  .recipe h2, .recipe h3, .recipe__section > p { break-after: avoid; }
+  .stock-layout__svg { min-width: 0; max-width: 100%; }
+}

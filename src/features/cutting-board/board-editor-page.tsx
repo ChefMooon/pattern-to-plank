@@ -3,7 +3,9 @@
 import { ArrowClockwise, ArrowCounterClockwise, CheckCircle, DownloadSimple, FolderOpen, Plus, Warning } from '@phosphor-icons/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ButtonLink } from '@/components/ui/button-link'
 import type { BoardStrip, GrainMode, UnitSystem } from '@/domain/cutting-board/types'
 import type { LockedLibrary } from '@/domain/shared/storage'
 import { createId } from '@/domain/shared/id'
@@ -255,6 +257,10 @@ export function BoardEditorPage() {
           </Button>
           <Button variant="outline" disabled={strips.length < 2} onClick={mirror}>Mirror</Button>
           <Button onClick={addStrip}><Plus aria-hidden="true" />Add strip</Button>
+        </div>
+        <div className="action-row">
+          <ButtonLink to="/recipe" variant="outline">View &amp; print recipe</ButtonLink>
+          <Badge variant={recipe.buildable ? 'success' : 'error'}>{recipe.buildable ? 'Buildable' : 'Not buildable'}</Badge>
         </div>
         </>}
         {/* Kept in place on the first screen too, so closing the dialog can return focus to it. */}

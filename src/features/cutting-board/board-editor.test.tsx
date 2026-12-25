@@ -1,5 +1,7 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
 import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
@@ -7,12 +9,17 @@ import { STORAGE_KEY } from '@/domain/shared/storage'
 import { BoardEditorPage } from './board-editor-page'
 import { BoardStoreProvider } from './board-store'
 
+// The page links to the recipe, so it needs a router around it.
+const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
+const wrapper = ({ children }: { children: ReactNode }) => <RouterContextProvider router={router}>{children}</RouterContextProvider>
+
 function open() {
   const user = userEvent.setup()
   const view = render(
     <BoardStoreProvider>
       <BoardEditorPage />
     </BoardStoreProvider>,
+    { wrapper },
   )
   return { user, ...view }
 }
@@ -357,7 +364,7 @@ describe('pointer drags', () => {
 
   it('drops a preview when the editor unmounts mid-drag', () => {
     const page = (show: boolean) => <BoardStoreProvider>{show ? <BoardEditorPage /> : null}</BoardStoreProvider>
-    const view = render(page(true))
+    const view = render(page(true), { wrapper })
     dragTo(110)
 
     view.rerender(page(false))
