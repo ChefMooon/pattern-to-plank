@@ -6,8 +6,11 @@
 .editor__segment { display: flex; gap: var(--space-1); }
 .editor__segment--unit .button { min-width: 2.5rem; }
 .editor__workspace { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+/* A growing strip must not scroll the page under the finger that is resizing it. */
+.editor__workspace { overflow-anchor: none; }
 .editor__bench { display: flex; min-width: 0; flex-direction: column; gap: var(--space-4); background: var(--well); padding: var(--space-4); }
 .editor__summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--space-2) var(--space-3); font-size: 0.875rem; }
+.editor__figures { display: contents; }
 .editor__ok { flex: none; color: var(--success); }
 .editor__size { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .editor__size > span:not([aria-hidden]) { white-space: nowrap; }
@@ -32,7 +35,7 @@
 .ruler--width .ruler__tick--major { width: 0.5rem; border-color: var(--ruler-major); }
 .ruler--width .ruler__label { top: 0; right: 0.625rem; transform: translateY(-50%); }
 
-.board { grid-column: 2; grid-row: 2; display: flex; min-width: 0; min-height: 0; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--border-strong); box-shadow: var(--board-shadow); list-style: none; }
+.board { grid-column: 2; grid-row: 2; display: flex; aspect-ratio: var(--board-ratio); min-width: 0; min-height: 0; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--border-strong); box-shadow: var(--board-shadow); list-style: none; }
 .strip { position: relative; display: flex; min-height: 0; flex-basis: 0; flex-shrink: 1; background: var(--strip-fill); color: var(--strip-text); font-size: 0.75rem; line-height: 1; }
 .strip + .strip { border-top: 1px solid var(--border-strong); }
 @media (hover: hover) { .strip:hover { filter: brightness(1.08); } }
@@ -104,6 +107,9 @@
 .designs__question { width: 100%; font-weight: 600; }
 
 @media (max-width: 1024px) {
+  .editor__workspace { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+@media (max-width: 40rem) {
   .editor__workspace { grid-template-columns: minmax(0, 1fr); }
   .inspector { border-top: 1px solid var(--border); border-left: 0; }
 }
@@ -118,9 +124,72 @@
   .editor__bench { gap: var(--space-1); padding: var(--space-2) var(--space-3) var(--space-3); }
   .editor__summary { gap: var(--space-1) var(--space-3); padding: var(--space-1) var(--space-2); line-height: 1.2; }
   .editor__size { font-size: 0.8125rem; }
-  .designs__row-actions { grid-template-columns: minmax(0, 1fr); }
+  .designs__row-actions .button { padding-inline: var(--space-1); }
   /* The handle sits past the board's edge, partly in the bench padding, clear of the labels. Its touch target stays 48px by 28px. */
   .drawing { padding-right: var(--space-4); }
   .strip__resize { left: 100%; width: 1.5rem; transform: translateY(50%); }
   .strip__resize::before { left: auto; width: 3rem; }
+}
+
+/* Touch screens. Strips are at least 44px tall, in scale with each other unless the board mixes very
+   narrow and wide ones; the miniature shows the true shape. See touchScale in board-canvas.tsx. */
+.board-miniature { display: none; }
+@media (pointer: coarse) {
+  .drawing { container-type: inline-size; }
+  .board { aspect-ratio: auto; }
+  /* 100cqw less the ruler column is the board's width, so a large screen keeps the true shape. */
+  .strip { height: max(2.8125rem, var(--strip-touch), (100cqw - 2.75rem) * var(--strip-ratio)); flex: none; font-size: 0.875rem; }
+  .strip__grip { width: 2.75rem; font-size: 1.25rem; }
+  .strip__name { line-height: 1.15; white-space: normal; }
+  .strip__width { min-width: 0; }
+  /* Room for the resize handle, which hangs over the strip's lower edge. */
+  .strip { scroll-margin-block: 1.5rem; }
+  .strip__resize { height: 1.5rem; }
+  .strip__resize::before { height: 2.75rem; }
+  .editor__summary { flex-wrap: nowrap; }
+  .editor__figures { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+  .drawing--uneven .ruler--width .ruler__scale { visibility: hidden; }
+  .board-miniature { display: flex; height: 2.75rem; max-width: 6rem; flex: none; flex-direction: column; border: 1px solid var(--border-strong); }
+  .board-miniature > span { min-height: 0; flex-basis: 0; }
+  .editor__segment--unit .button { min-width: 2.75rem; }
+  .inspector__step { min-width: 5.5rem; }
+}
+/* Board and controls side by side: the controls scroll on their own, so they stay beside any strip. */
+@media (pointer: coarse) and (min-width: 40.01rem) {
+  .inspector { position: sticky; top: 0; max-height: 100dvh; align-self: start; overflow-y: auto; }
+  .editor__workspace { background: var(--surface); }
+}
+/* A phone on its side has little height to spare above the board. */
+@media (pointer: coarse) and (min-width: 40.01rem) and (max-height: 30rem) {
+  .editor__toolbar { gap: var(--space-1) var(--space-2); padding-block: var(--space-1); }
+  .editor__toolbar .action-row { gap: var(--space-2); }
+  .editor__bench { gap: var(--space-1); padding-block: var(--space-2) var(--space-4); }
+  .editor__summary { padding-block: 0.125rem; }
+}
+/* Phones: the strip controls dock under the board, with everything else after them. */
+@media (pointer: coarse) and (max-width: 40rem) {
+  html:has(.inspector__strip) { scroll-padding-bottom: 10rem; }
+  .editor__toolbar .button { min-height: 2.75rem; padding-inline: 0.375rem; }
+  .editor__toolbar .button--icon { width: 2.75rem; }
+  .editor__toolbar, .editor__toolbar .action-row { gap: var(--space-1); }
+  .editor__toolbar .button:not(.button--icon) svg { display: none; }
+  /* The Recipe link in the header, just above, goes to the same page. */
+  .editor__recipe { display: none; }
+  .editor__summary { padding-block: 0.125rem; }
+  .editor__workspace { display: block; background: var(--surface); }
+  .inspector { display: contents; }
+  .inspector > :not(.inspector__strip) { margin: var(--space-4) var(--space-3); }
+  .inspector__strip { position: sticky; z-index: var(--z-sticky); bottom: 0; grid-template-columns: repeat(2, 1.2fr) repeat(4, 1fr); gap: var(--space-1); border-block: 1px solid var(--border-strong); background: var(--surface); padding: var(--space-1) var(--space-3) var(--space-2); }
+  .inspector__strip > * { grid-column: 1 / -1; }
+  .inspector__strip h2 { font-size: 0.8125rem; }
+  .inspector__strip .field__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .inspector__strip .inspector__species { grid-column: 1 / 5; }
+  .inspector__strip .inspector__swatch { display: none; }
+  .inspector__strip .inspector__actions, .inspector__strip .inspector__width { display: contents; }
+  .inspector__strip .inspector__width .form-control { grid-column: 5 / 7; padding-inline: var(--space-1); }
+  .inspector__strip .field__help, .inspector__strip .field__error, .inspector__errors { grid-column: 1 / -1; order: 1; }
+  .inspector__strip .button { min-width: 0; padding-inline: 0; }
+  .inspector__strip .inspector__step { font-size: 0.75rem; }
+  .inspector__tools .button { font-size: 1.125rem; }
+  .inspector__tools .button span { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }

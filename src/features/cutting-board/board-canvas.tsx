@@ -48,9 +48,49 @@ function Ruler({ axis, totalUm, unit }: { axis: 'length' | 'width'; totalUm: num
   )
 }
 
+/** The least height of a strip on a touch screen, in rem: a 44px target and its 1px dividing line. */
+const TOUCH_REM = 2.8125
+/** How many times the least height the strips may average before the narrowest stop shrinking in scale. */
+const MAX_TOUCH_STRETCH = 1.6
+/** How close to the edge of the screen a reorder drag starts scrolling, and how far it goes each frame. */
+const SCROLL_EDGE_PX = 48
+const SCROLL_STEP_PX = 6
+
+/**
+ * How tall touch screens draw the strips: rem per um of width. The narrowest strip gets the least
+ * height and the rest follow in proportion, unless that would make the board too tall to work with.
+ */
+function touchScale({ strips }: { strips: { widthUm: number }[] }) {
+  const total = strips.reduce((sum, strip) => sum + strip.widthUm, 0)
+  const narrowest = Math.min(...strips.map((strip) => strip.widthUm))
+  const longest = strips.length * MAX_TOUCH_STRETCH
+  const even = total / narrowest <= longest
+  return { even, remPerUm: TOUCH_REM * (even ? 1 / narrowest : longest / total) }
+}
+
+/** The board as it will look, to scale, for screens that stretch the strips to fit a finger. */
+export function BoardMiniature() {
+  const { previewDesign: design } = useBoardStore()
+  return (
+    <span className="board-miniature" aria-hidden="true" style={{ aspectRatio: `${design.finishedLengthUm} / ${finishedWidthUm(design)}` }}>
+      {design.strips.map((strip) => (
+        <span key={strip.id} style={{ flexGrow: strip.widthUm, background: SPECIES.find((item) => item.id === strip.speciesId)?.color }} />
+      ))}
+    </span>
+  )
+}
+
+/** The gap between strips at a height on the screen: 0 is above the first strip. */
+function dropIndexAt(board: Element | null, clientY: number) {
+  return [...(board?.children ?? [])].filter((item) => {
+    const { top, height } = item.getBoundingClientRect()
+    return top + height / 2 < clientY
+  }).length
+}
+
 type Drag =
   | { kind: 'resize'; pointerId: number; stripId: string; startY: number; umPerPx: number; startWidthUm: number | null; widthUm: number | null }
-  | { kind: 'reorder'; pointerId: number; stripId: string; dropIndex: number | null }
+  | { kind: 'reorder'; pointerId: number; stripId: string; startY: number; dropIndex: number | null }
 
 export type BoardCanvasProps = {
   selectedId: string | null
@@ -133,31 +173,65 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
     if (event.button !== 0 || dragRef.current) return
     const base = { pointerId: event.pointerId, stripId }
     if (kind === 'resize') {
-      const boardPx = boardRef.current?.getBoundingClientRect().width
+      const boardPx = boardRef.current?.getBoundingClientRect().height
       if (!boardPx) return
-      updateDrag({ ...base, kind, startY: event.clientY, umPerPx: finishedLengthUm / boardPx, startWidthUm: null, widthUm: null })
+      // Strips held at the least height are out of scale, so the scale is then read off the others.
+      const umPerPx = touchScale(committed).even
+        ? widthUm / boardPx
+        : Math.max(...strips.map((strip, index) => strip.widthUm / boardRef.current!.children[index]!.getBoundingClientRect().height))
+      updateDrag({ ...base, kind, startY: event.clientY, umPerPx, startWidthUm: null, widthUm: null })
     } else {
-      updateDrag({ ...base, kind, dropIndex: null })
+      updateDrag({ ...base, kind, startY: event.clientY, dropIndex: null })
     }
     event.currentTarget.setPointerCapture?.(event.pointerId)
     onSelect(stripId)
   }
 
-  /** The gap the pointer is over: 0 is above the first strip. */
-  function dropIndexAt(clientY: number) {
-    const items = [...(boardRef.current?.children ?? [])]
-    return items.filter((item) => {
-      const { top, height } = item.getBoundingClientRect()
-      return top + height / 2 < clientY
-    }).length
-  }
+  // Holding a strip near the top or bottom of the screen scrolls to the strips beyond it.
+  const reordering = drag?.kind === 'reorder'
+  const pointerY = useRef<number | null>(null)
+  useEffect(() => {
+    if (!reordering) return
+    pointerY.current = null
+    let frame = requestAnimationFrame(function scroll() {
+      frame = requestAnimationFrame(scroll)
+      const y = pointerY.current
+      const current = dragRef.current
+      if (y === null || current?.kind !== 'reorder') return
+      const board = boardRef.current!.getBoundingClientRect()
+      // The strip controls cover the bottom of a phone screen.
+      const dock = document.querySelector('.inspector__strip')
+      const bottom = dock && getComputedStyle(dock).position === 'sticky' ? dock.getBoundingClientRect().top : window.innerHeight
+      // Only towards the edge the strip is being taken to, as it may have been picked up beside the other.
+      const up = y < current.startY && y < SCROLL_EDGE_PX && board.top < 0
+      const down = y > current.startY && y > bottom - SCROLL_EDGE_PX && board.bottom > bottom
+      const step = up ? -SCROLL_STEP_PX : down ? SCROLL_STEP_PX : 0
+      if (!step) return
+      window.scrollBy({ top: step, behavior: 'instant' })
+      const dropIndex = dropIndexAt(boardRef.current, y)
+      if (dropIndex !== current.dropIndex) updateDrag({ ...current, dropIndex })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [reordering])
+
+  // Touch screens show less of the board and keep the controls in reach, so the strip they act on is kept in view.
+  const selectedIndex = strips.findIndex((strip) => strip.id === selectedId)
+  const shown = useRef(`${selectedId}:${selectedIndex}`)
+  useEffect(() => {
+    const now = `${selectedId}:${selectedIndex}`
+    if (shown.current === now) return
+    shown.current = now
+    if (dragRef.current || !window.matchMedia?.('(pointer: coarse)').matches) return
+    boardRef.current?.children[selectedIndex]?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [selectedId, selectedIndex])
 
   function moveDrag(event: PointerEvent) {
     const current = dragRef.current
     if (!current || event.pointerId !== current.pointerId) return
 
     if (current.kind === 'reorder') {
-      const dropIndex = dropIndexAt(event.clientY)
+      pointerY.current = event.clientY
+      const dropIndex = dropIndexAt(boardRef.current, event.clientY)
       if (dropIndex !== current.dropIndex) updateDrag({ ...current, dropIndex })
       return
     }
@@ -232,13 +306,14 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
 
   // The size cap follows the committed board, so the scale holds still during a resize.
   const capRatio = committed.finishedLengthUm / (finishedWidthUm(committed) || widthUm)
+  const touch = touchScale(committed.strips.length ? committed : design)
 
   return (
-    <div ref={rootRef} className="drawing" style={{ '--cap-ratio': capRatio } as CSSProperties}>
+    <div ref={rootRef} className={touch.even ? 'drawing' : 'drawing drawing--uneven'} style={{ '--cap-ratio': capRatio } as CSSProperties}>
       <Ruler axis="length" totalUm={finishedLengthUm} unit={unit} />
       <Ruler axis="width" totalUm={widthUm} unit={unit} />
       <p id={instructionsId} className="visually-hidden">Use Up and Down arrows to select strips, Alt with arrows to reorder, plus or minus to resize, and Delete to remove.</p>
-      <ol ref={boardRef} className="board" aria-label="Board strips" aria-describedby={instructionsId} style={{ aspectRatio: `${finishedLengthUm} / ${widthUm}` }} onKeyDown={onKeyDown}>
+      <ol ref={boardRef} className="board" aria-label="Board strips" aria-describedby={instructionsId} style={{ '--board-ratio': `${finishedLengthUm} / ${widthUm}` } as CSSProperties} onKeyDown={onKeyDown}>
         {strips.map((strip, index) => {
           const species = SPECIES.find((item) => item.id === strip.speciesId)
           const selected = strip.id === selectedId
@@ -255,7 +330,7 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
                 dropIndex === strips.length && index === strips.length - 1 && 'strip--drop-after',
               ].filter(Boolean).join(' ')}
               data-selected={selected}
-              style={{ flexGrow: strip.widthUm, '--strip-fill': species?.color, '--strip-text': species?.textColor } as CSSProperties}
+              style={{ flexGrow: strip.widthUm, '--strip-ratio': strip.widthUm / finishedLengthUm, '--strip-touch': `${strip.widthUm * touch.remPerUm}rem`, '--strip-fill': species?.color, '--strip-text': species?.textColor } as CSSProperties}
             >
               <span className="strip__grip" aria-hidden="true" onPointerDown={(event) => startDrag(event, strip.id, 'reorder')} {...dragHandlers}>
                 <DotsSixVertical />

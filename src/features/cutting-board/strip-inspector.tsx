@@ -19,8 +19,9 @@ type Parsed = { ok: true; value: number | null } | { ok: false; error: string }
  * A field that saves on blur or Enter, and goes back to the stored value on Escape. Text that was not changed is never parsed back, so a rounded
  * display value cannot replace the stored one.
  */
-function CommitField({ label, shown, source, parse, onCommit, error, helpText, inputMode }: {
+function CommitField({ label, shown, source, parse, onCommit, error, helpText, inputMode, className }: {
   label: string
+  className?: string
   shown: string
   /** Identifies the stored value the typed text belongs to; a draft for an older one is dropped. */
   source: string
@@ -42,10 +43,11 @@ function CommitField({ label, shown, source, parse, onCommit, error, helpText, i
   }
 
   return (
-    <Field label={label} error={current?.error ?? error} helpText={helpText}>
+    <Field label={label} error={current?.error ?? error} helpText={helpText} className={className}>
       <Input
         className="mono"
         inputMode={inputMode}
+        enterKeyHint="done"
         autoComplete="off"
         value={current?.text ?? shown}
         onChange={(event) => setDraft({ text: event.target.value, source })}
@@ -64,8 +66,9 @@ function CommitField({ label, shown, source, parse, onCommit, error, helpText, i
 
 const ZERO = /^0+(\.0*)?\s*("|in|mm)?$/i
 
-function MeasurementField({ label, um, unit, onCommit, allowZero = false, error }: {
+function MeasurementField({ label, um, unit, onCommit, allowZero = false, error, className }: {
   label: string
+  className?: string
   /** Undefined when nothing is stored yet. */
   um: number | undefined
   unit: UnitSystem
@@ -77,6 +80,7 @@ function MeasurementField({ label, um, unit, onCommit, allowZero = false, error 
   return (
     <CommitField
       label={label}
+      className={className}
       shown={formatted.replace('≈', '').replace('\u00A0', ' ')}
       source={`${unit}:${um}`}
       helpText={formatted.startsWith('≈') ? `Shown rounded (${formatted}). The exact size is kept.` : undefined}
@@ -131,7 +135,8 @@ export function StripInspector({ strip, onSpecies, onWidth, onStep, onMove, onDu
 
   return (
     <aside className="inspector" aria-label="Inspector">
-      <section className="inspector__section">
+      {/* On a phone this section stays at the bottom of the screen, under the board. */}
+      <section className="inspector__section inspector__strip">
         <h2>Selected strip{strip && <span className="mono"> #{index + 1}</span>}</h2>
         {!strip ? <p className="text-muted">No strip selected.</p> : (
           <>
@@ -143,7 +148,7 @@ export function StripInspector({ strip, onSpecies, onWidth, onStep, onMove, onDu
                 </Select>
               </Field>
             </div>
-            <MeasurementField key={strip.id} label="Width" um={strip.widthUm} unit={unit} onCommit={(um) => onWidth(strip.id, um)} />
+            <MeasurementField key={strip.id} className="inspector__width" label="Width" um={strip.widthUm} unit={unit} onCommit={(um) => onWidth(strip.id, um)} />
             <div className="inspector__actions">
               <Button variant="outline" className="inspector__step mono" onClick={() => onStep(strip.id, -1)}>- {stepLabel}</Button>
               <Button variant="outline" className="inspector__step mono" onClick={() => onStep(strip.id, 1)}>+ {stepLabel}</Button>
@@ -153,11 +158,11 @@ export function StripInspector({ strip, onSpecies, onWidth, onStep, onMove, onDu
                 {stripErrors.map((issue) => <li key={issue.code + issue.message}>{issue.message}</li>)}
               </ul>
             )}
-            <div className="inspector__actions">
-              <Button variant="outline" disabled={index === 0} onClick={() => onMove(strip.id, index - 1)}><ArrowUp aria-hidden="true" />Move up</Button>
-              <Button variant="outline" disabled={index === strips.length - 1} onClick={() => onMove(strip.id, index + 1)}><ArrowDown aria-hidden="true" />Move down</Button>
-              <Button variant="outline" onClick={() => onDuplicate(strip.id)}><Copy aria-hidden="true" />Duplicate</Button>
-              <Button variant="destructive" onClick={() => onDelete(strip.id)}><Trash aria-hidden="true" />Delete</Button>
+            <div className="inspector__actions inspector__tools">
+              <Button variant="outline" disabled={index === 0} onClick={() => onMove(strip.id, index - 1)}><ArrowUp aria-hidden="true" /><span>Move up</span></Button>
+              <Button variant="outline" disabled={index === strips.length - 1} onClick={() => onMove(strip.id, index + 1)}><ArrowDown aria-hidden="true" /><span>Move down</span></Button>
+              <Button variant="outline" onClick={() => onDuplicate(strip.id)}><Copy aria-hidden="true" /><span>Duplicate</span></Button>
+              <Button variant="destructive" onClick={() => onDelete(strip.id)}><Trash aria-hidden="true" /><span>Delete</span></Button>
             </div>
           </>
         )}

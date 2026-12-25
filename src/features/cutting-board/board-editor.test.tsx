@@ -43,11 +43,11 @@ async function type(user: ReturnType<typeof userEvent.setup>, field: HTMLElement
   await user.type(field, `${text}{Enter}`)
 }
 
-/** jsdom has no layout: the board is 180px for 18", and strips are stacked 20px apart. */
+/** jsdom has no layout: the board is 125px for its 12 1/2" width, and strips are stacked 20px apart. */
 function mockLayout() {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const index = this.tagName === 'LI' ? [...this.parentElement!.children].indexOf(this) : 0
-    return { top: index * 20, height: 20, width: 180 } as DOMRect
+    return { top: index * 20, height: this.tagName === 'OL' ? 125 : 20, width: 180 } as DOMRect
   })
 }
 
@@ -385,7 +385,7 @@ describe('typed sizes and units', () => {
 describe('pointer drags', () => {
   beforeEach(mockLayout)
 
-  /** 180px stands for 18", so 1px is 0.1" and 3px snaps to 1/4". */
+  /** 125px stands for 12 1/2", so 1px is 0.1" and 3px snaps to 1/4". */
   const dragTo = (clientY: number) => {
     fireEvent.pointerDown(resizeHandle(), { ...pointer, clientY: 100 })
     fireEvent.pointerMove(resizeHandle(), { ...pointer, clientY })

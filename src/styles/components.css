@@ -81,3 +81,13 @@
 .separator { flex: none; margin: 0; border: 0; }
 .separator--horizontal { width: 100%; border-top: 1px solid var(--border); }
 .separator--vertical { align-self: stretch; min-height: 1.5rem; border-inline-start: 1px solid var(--border); }
+/* Fingers need about 44px whatever the button size. */
+@media (pointer: coarse) {
+  .button:not(.button--link) { min-height: 2.75rem; }
+  .button--icon, .button--icon-sm, .button--icon-lg, .button--icon-xs { width: 2.75rem; }
+}
+@media (max-width: 30rem) {
+  .modal { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
+  .modal__header { padding: var(--space-4); }
+  .modal__content { padding: 0 var(--space-4) var(--space-4); }
+}

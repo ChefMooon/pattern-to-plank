@@ -11,7 +11,7 @@ import type { LockedLibrary } from '@/domain/shared/storage'
 import { createId } from '@/domain/shared/id'
 import { speciesName } from '@/domain/shared/species'
 import { formatMeasurement, stepMeasurement, umFromInches, umFromMillimeters } from '@/domain/shared/units'
-import { BoardCanvas } from './board-canvas'
+import { BoardCanvas, BoardMiniature } from './board-canvas'
 import { useBoardStore } from './board-store'
 import { DesignsModal, downloadText } from './designs-modal'
 import { StarterPicker } from './starter-picker'
@@ -255,7 +255,7 @@ export function BoardEditorPage() {
           <Button variant="outline" disabled={strips.length < 2} onClick={mirror}>Mirror</Button>
           <Button onClick={addStrip}><Plus aria-hidden="true" />Add strip</Button>
         </div>
-        <ButtonLink to="/recipe" variant="outline">View &amp; print recipe</ButtonLink>
+        <ButtonLink to="/recipe" variant="outline" className="editor__recipe">View &amp; print recipe</ButtonLink>
         </>}
         {/* Kept in place on the first screen too, so closing the dialog can return focus to it. */}
         {!blocked && <Button variant="outline" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" />Designs</Button>}
@@ -282,17 +282,20 @@ export function BoardEditorPage() {
             {saveError && <Alert variant="error" role="alert">{saveError}</Alert>}
             {recipe.buildable ? (
               <div className="editor__summary">
-                <CheckCircle className="editor__ok" aria-hidden="true" weight="bold" />
-                <span className="visually-hidden">Buildable</span>
-                <span className="editor__size mono">
-                  <span>{size(summary.finishedLengthUm)}</span>
-                  <span aria-hidden="true">×</span>
-                  <span>{size(summary.finishedWidthUm)}</span>
-                  <span aria-hidden="true">×</span>
-                  <span>{size(summary.finishedThicknessUm)}</span>
-                </span>
-                <span className="mono">{count(summary.stripCount, 'strip')}</span>
-                <span className="mono">{count(summary.boardsRequired ?? 0, 'board')}</span>
+                <BoardMiniature />
+                <div className="editor__figures">
+                  <CheckCircle className="editor__ok" aria-hidden="true" weight="bold" />
+                  <span className="visually-hidden">Buildable</span>
+                  <span className="editor__size mono">
+                    <span>{size(summary.finishedLengthUm)}</span>
+                    <span aria-hidden="true">×</span>
+                    <span>{size(summary.finishedWidthUm)}</span>
+                    <span aria-hidden="true">×</span>
+                    <span>{size(summary.finishedThicknessUm)}</span>
+                  </span>
+                  <span className="mono">{count(summary.stripCount, 'strip')}</span>
+                  <span className="mono">{count(summary.boardsRequired ?? 0, 'board')}</span>
+                </div>
               </div>
             ) : (
               <Alert variant="error">
