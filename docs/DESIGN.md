@@ -1,16 +1,27 @@
 # Design foundations
 
-This document describes the current visual defaults in Pattern to Plank. The app's theme design is not decided yet; follow these defaults until it is.
+This document describes the visual design of Pattern to Plank. The chosen visual direction is **Bench Slate**: cool-neutral bench surfaces, a slate-blue accent, small corner radii, and monospaced measurements.
 
 ## Typography
 
-- Inter Variable is the default sans-serif family, loaded locally from Fontsource.
+- Inter Variable is the default sans-serif family (`--font-sans`), loaded locally from Fontsource.
+- Measurements, rulers, counts, and prices use the `.mono` class (`--font-mono` with tabular numerals). It relies on installed system fonts; no mono font is bundled.
 - Use the sans family for body copy and headings. Keep heading hierarchy semantic and clear, with one page-level `h1` per route.
 - Prefer readable line lengths and concise copy; reserve larger, heavier type for the main page heading.
 
 ## Color and themes
 
-- Semantic color, spacing, radius, and focus tokens live in `src/styles/tokens.css` as CSS custom properties.
+- Semantic color, spacing, radius, focus, and layer tokens live in `src/styles/tokens.css` as CSS custom properties, with light values on `:root` and dark overrides on `:root.dark`.
+- Token groups:
+  - Surfaces: `--background`, `--surface`, `--surface-subtle`, `--surface-hover`, `--muted`, and `--well` (the board bench).
+  - Text: `--foreground`, `--text-secondary`, `--muted-foreground`.
+  - Accent: `--primary`, `--primary-hover`, `--primary-foreground`, `--accent-subtle`, `--accent-border`, `--focus`.
+  - Borders: `--border` for structural dividers only, `--border-strong` for ruler lines and emphasized dividers, and `--border-control` for the boundaries of interactive controls (at least 3:1 contrast).
+  - Board drawing: `--ruler-tick`, `--ruler-major`, `--dim-line`, `--handle-bg`, `--board-shadow`.
+  - Status: `--danger`, `--success`, `--warning`, and the info, success, warning, and error surface and border pairs.
+  - Shape and spacing: `--radius` (4px), `--radius-sm` (3px), `--space-1` to `--space-8`.
+- Wood species colors are board data, not theme tokens.
+- Avoid side-tab accent borders, gradient text or fills, glassmorphism, cards nested in cards, emoji as icons, decorative glows, heavy shadows on controls, and pill rounding on every element.
 - Components use named CSS classes and those shared tokens. Add project-specific styles in CSS rather than introducing utility-class syntax.
 - Light and dark palettes must preserve readable text, visible borders, and clear focus indicators. Check contrast after changing tokens.
 - The theme control supports system, light, and dark modes. Keep the storage key in `src/components/theme-context.ts` aligned with the pre-React bootstrap in `index.html`.
@@ -18,6 +29,8 @@ This document describes the current visual defaults in Pattern to Plank. The app
 ## Layout and responsive behavior
 
 - Start with a single centered content column, generous spacing, and fluid page padding. Use wider layouts only when content benefits from them.
+- `.page-content--workspace`, added alongside `.page-content`, is the full-bleed layout up to `90rem` for editor workspaces.
+- Layer scale: `--z-base` (1), `--z-selected` (3), `--z-sticky` (10), `--z-skip` (20, the skip link). Use these tokens for `z-index`. Native modal dialogs and popover menus use the browser top layer above them.
 - Navigation and page content should remain usable at narrow widths without horizontal scrolling.
 - Use semantic landmarks (`header`, labeled `nav`, `main`, `footer` as needed) and keep a visible keyboard focus path, including the skip link.
 - Keep shared navigation in `SiteHeader` and route entries in `nav-items.ts`. Use TanStack `Link` so route navigation and `aria-current="page"` remain available to keyboard and assistive technology users.
@@ -34,6 +47,9 @@ This document describes the current visual defaults in Pattern to Plank. The app
 - Menu keyboard behavior: Enter/Space or Arrow Down opens at the first enabled item; Arrow Up opens at the last. Arrows wrap, Home/End jump, and typing matches item labels. Disabled items remain visible but cannot activate and are skipped by navigation. Escape and selection return focus to the trigger; Tab/Shift+Tab close and continue from the trigger in page order. Clicking or focusing outside dismisses the menu without stealing focus from the destination.
 - Keep form choices in the native `Select`. Dropdown menus support single-level commands and links, not nested menus, selection widgets, or arbitrary interactive content.
 - Keep interactive states distinguishable: hover, focus-visible, active, disabled, and invalid where applicable.
+- Tool views have no page-load entrance animation.
+- Interactive color, border, and press changes may transition over `120ms ease`, on named properties only (never `transition: all`). Dragging and resizing have no transition or lag.
+- Button hover styles apply only under `@media (hover: hover)`, never to disabled buttons. Follow the same rule for new interactive controls.
 - Honor `prefers-reduced-motion`; avoid adding motion that is required to understand a state change.
 - Badge text carries the status meaning; color is supplementary.
 - Pair a Spinner with visible text when the wait matters. It remains static under reduced motion.
