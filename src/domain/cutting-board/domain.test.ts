@@ -100,8 +100,8 @@ describe('worked example 1: inches, face grain', () => {
   it('needs one board of each species', () => {
     expect(recipe.summary).toMatchObject({ boardsRequired: 2, estimatedCostCents: null, unpricedSpeciesIds: ['maple', 'walnut'] })
     expect(recipe.materialList).toEqual([
-      { speciesId: 'maple', speciesName: 'Hard Maple', stock: DEFAULT_STOCK, stripCount: 4, boardsRequired: 1, boardFeet: 3, costCents: null },
-      { speciesId: 'walnut', speciesName: 'Black Walnut', stock: DEFAULT_STOCK, stripCount: 2, boardsRequired: 1, boardFeet: 3, costCents: null },
+      { speciesId: 'maple', speciesName: 'Hard Maple', stock: DEFAULT_STOCK, stripCount: 4, boardsRequired: 1, boardFeet: 3, costCents: null, millGroups: [{ thicknessUm: 34_925, boards: 1 }] },
+      { speciesId: 'walnut', speciesName: 'Black Walnut', stock: DEFAULT_STOCK, stripCount: 2, boardsRequired: 1, boardFeet: 3, costCents: null, millGroups: [{ thicknessUm: 34_925, boards: 1 }] },
     ])
     expect(recipe.stockLayouts.map((layout) => [layout.speciesId, layout.plans.length, layout.verification.valid])).toEqual([
       ['maple', 1, true],
@@ -158,7 +158,7 @@ describe('worked example 2: millimetres, edge grain', () => {
 
   it('writes edge grain steps in millimetres', () => {
     const text = stepText(example2())
-    expect(text).toContain('6 × Black Walnut at 26.5 mm; 4 × Hard Maple at 21.5 mm')
+    expect(text).toContain('1 Black Walnut board to 26.5 mm; 1 Hard Maple board to 21.5 mm')
     expect(text).toContain('into 475 mm lengths')
     expect(text).toContain('6 × Black Walnut 41 mm wide')
     expect(text).toContain('Turn each strip on edge')
@@ -178,6 +178,105 @@ describe('worked example 2: millimetres, edge grain', () => {
       stripIds: ['s1'],
       message: 'Strip 1 (Black Walnut, 35 mm wide) needs 36.5 mm thick stock, but Black Walnut stock is 32 mm thick. Narrow the strip or increase Black Walnut stock thickness.',
     }])
+  })
+})
+
+describe('mixed widths in one species', () => {
+  const inches = umFromInches
+
+  /** A stock board is planed once, so every strip cut from it must need that thickness. */
+  function expectOneThicknessPerBoard(recipe: ReturnType<typeof generateBoardRecipe>) {
+    const placed: string[] = []
+    for (const layout of recipe.stockLayouts) {
+      expect(layout.verification.valid).toBe(true)
+      for (const plan of layout.plans) {
+        for (const { partId } of plan.placements) {
+          expect(layout.parts.find((part) => part.id === partId)!.millThicknessUm).toBe(plan.millThicknessUm)
+          placed.push(`${layout.speciesId} ${plan.millThicknessUm}`)
+        }
+      }
+    }
+    const needed = recipe.stripList.map((strip) => `${strip.speciesId} ${strip.requiredStockThicknessUm}`)
+    expect(placed.sort()).toEqual(needed.sort())
+  }
+
+  const edgeInches = () => makeDesign(
+    [['walnut', inches(1.5)], ['maple', inches(1.25)], ['walnut', inches(1.25)], ['maple', inches(1.25)], ['walnut', inches(1.5)]],
+    {
+      grain: 'edge',
+      finishedThicknessUm: inches(1.5),
+      stockBySpecies: stockFor({ thicknessUm: inches(1.75) }),
+    },
+  )
+
+  it('buys separate boards for each thickness, though the strips would share one', () => {
+    const design = edgeInches()
+    design.stockBySpecies.walnut.priceCents = 3000
+    design.stockBySpecies.maple.priceCents = 1000
+    const recipe = generateBoardRecipe(design)
+
+    expect(recipe.errors).toEqual([])
+    expectOneThicknessPerBoard(recipe)
+    // Three 1 5/8" rips fit across one 6" board; two thicknesses of walnut still take two boards.
+    expect(recipe.materialList.map(({ speciesId, stripCount, boardsRequired, boardFeet, costCents, millGroups }) =>
+      ({ speciesId, stripCount, boardsRequired, boardFeet, costCents, millGroups }))).toEqual([
+      {
+        speciesId: 'walnut', stripCount: 3, boardsRequired: 2, boardFeet: 7, costCents: 6000,
+        millGroups: [{ thicknessUm: inches(1 + 9 / 16), boards: 1 }, { thicknessUm: inches(1 + 5 / 16), boards: 1 }],
+      },
+      {
+        speciesId: 'maple', stripCount: 2, boardsRequired: 1, boardFeet: 3.5, costCents: 1000,
+        millGroups: [{ thicknessUm: inches(1 + 5 / 16), boards: 1 }],
+      },
+    ])
+    expect(recipe.summary).toMatchObject({ boardsRequired: 3, estimatedCostCents: 7000 })
+  })
+
+  it('lists boards, not strips, to mill at each thickness in inches', () => {
+    expect(stepText(edgeInches())).toContain(
+      'so strips of different widths come from different boards: 1 Black Walnut board to 1\u00A09/16"; 1 Black Walnut board to 1\u00A05/16"; 1 Hard Maple board to 1\u00A05/16".',
+    )
+  })
+
+  it('counts every board of a thickness that needs more than one', () => {
+    const recipe = generateBoardRecipe(makeDesign([...times(7, 'walnut', inches(1.5)), ['walnut', inches(1.25)]], {
+      grain: 'edge',
+      finishedThicknessUm: inches(1.5),
+      stockBySpecies: stockFor({ thicknessUm: inches(1.75), priceCents: 500 }),
+    }))
+
+    expectOneThicknessPerBoard(recipe)
+    expect(recipe.materialList[0]!.millGroups).toEqual([{ thicknessUm: inches(1 + 9 / 16), boards: 2 }, { thicknessUm: inches(1 + 5 / 16), boards: 1 }])
+    expect(recipe.summary).toMatchObject({ boardsRequired: 3, estimatedCostCents: 1500 })
+    expect(stepText(makeDesign(times(7, 'walnut', inches(1.5)), {
+      grain: 'edge',
+      finishedThicknessUm: inches(1.5),
+      stockBySpecies: stockFor({ thicknessUm: inches(1.75) }),
+    }))).toContain('2 Black Walnut boards to 1\u00A09/16"')
+  })
+
+  it('does the same in millimetres', () => {
+    const design = example2()
+    design.strips[1]!.widthUm = umFromMillimeters(20)
+    const recipe = generateBoardRecipe(design)
+
+    expect(recipe.errors).toEqual([])
+    expectOneThicknessPerBoard(recipe)
+    expect(recipe.materialList.map((material) => [material.speciesId, material.boardsRequired, material.millGroups])).toEqual([
+      ['walnut', 2, [{ thicknessUm: 26_500, boards: 1 }, { thicknessUm: 21_500, boards: 1 }]],
+      ['maple', 1, [{ thicknessUm: 21_500, boards: 1 }]],
+    ])
+    expect(recipe.summary.boardsRequired).toBe(3)
+    expect(stepText(design)).toContain('1 Black Walnut board to 26.5 mm; 1 Black Walnut board to 21.5 mm; 1 Hard Maple board to 21.5 mm.')
+  })
+
+  it('shares boards between widths in face grain, where every strip is one thickness', () => {
+    const recipe = generateBoardRecipe(makeDesign([['walnut', inches(2)], ['walnut', inches(1)], ['walnut', inches(0.75)]]))
+
+    expect(recipe.errors).toEqual([])
+    expectOneThicknessPerBoard(recipe)
+    expect(recipe.materialList[0]).toMatchObject({ boardsRequired: 1, millGroups: [{ thicknessUm: inches(1.375), boards: 1 }] })
+    expect(stepText(makeDesign([['walnut', inches(2)], ['walnut', inches(1)]]))).toContain('1\u00A03/8" for every strip.')
   })
 })
 

@@ -2,7 +2,7 @@
 import { UM_PER_INCH } from '@chefmooon/cutlist-core'
 import { speciesName } from '../shared/species'
 import { formatMeasurement } from '../shared/units'
-import type { SpeciesLayout } from './cutlist-adapter'
+import type { SpeciesLayout, StockPlan } from './cutlist-adapter'
 import { boardGeometry, finishedWidthUm, roughLengthUm, roughThicknessUm, roughWidthUm, type StripGeometry } from './geometry'
 import type { CuttingBoardDesignV1, GrainMode, SpeciesId, SpeciesStock, UnitSystem } from './types'
 import { stockFor, usedSpeciesIds, validateBoard, type ValidationIssue } from './validation'
@@ -37,7 +37,11 @@ export type RecipeMaterial = {
   boardsRequired: number | null
   boardFeet: number | null
   costCents: number | null
+  /** The required boards by the thickness each is planed to. Empty when the board is not buildable. */
+  millGroups: MillGroup[]
 }
+
+export type MillGroup = { thicknessUm: number; boards: number }
 
 export type BuildStep = { number: number; title: string; text: string }
 
@@ -58,6 +62,12 @@ function boardFeet({ lengthUm, widthUm, thicknessUm }: SpeciesStock, boards: num
   return (boards * lengthUm * widthUm * thicknessUm) / UM3_PER_BOARD_FOOT
 }
 
+function millGroups(plans: StockPlan[]): MillGroup[] {
+  const boards = new Map<number, number>()
+  for (const { millThicknessUm } of plans) boards.set(millThicknessUm, (boards.get(millThicknessUm) ?? 0) + 1)
+  return [...boards].map(([thicknessUm, count]) => ({ thicknessUm, boards: count }))
+}
+
 /** Counts strips that share a label, keeping the order they first appear in. */
 function tally(strips: RecipeStrip[], label: (strip: RecipeStrip) => string): string {
   const counts = new Map<string, number>()
@@ -65,13 +75,16 @@ function tally(strips: RecipeStrip[], label: (strip: RecipeStrip) => string): st
   return [...counts].map(([text, count]) => `${count} × ${text}`).join('; ')
 }
 
-function buildSteps(design: CuttingBoardDesignV1, strips: RecipeStrip[], summary: RecipeSummary, warnings: ValidationIssue[]): BuildStep[] {
+function buildSteps(design: CuttingBoardDesignV1, materials: RecipeMaterial[], strips: RecipeStrip[], summary: RecipeSummary, warnings: ValidationIssue[]): BuildStep[] {
   const size = (um: number) => formatMeasurement(um, design.unit)
   const face = design.grain === 'face'
   const { kerfUm, endTrimUm } = design.allowances
   const safety = (code: ValidationIssue['code']) => warnings.filter((issue) => issue.code === code).map((issue) => ` Safety: ${issue.message}`).join('')
 
-  const thicknesses = tally(strips, (strip) => `${strip.speciesName} at ${size(strip.requiredStockThicknessUm)}`)
+  const thicknesses = materials
+    .flatMap((material) => material.millGroups.map(({ thicknessUm, boards }) =>
+      `${boards} ${material.speciesName} board${boards === 1 ? '' : 's'} to ${size(thicknessUm)}`))
+    .join('; ')
   const rips = tally(strips, (strip) => `${strip.speciesName} ${size(strip.ripWidthUm)} wide`)
   const order = strips.map((strip) => `${strip.number}. ${strip.speciesName} ${size(strip.finishedWidthUm)}`).join(', ')
 
@@ -80,7 +93,7 @@ function buildSteps(design: CuttingBoardDesignV1, strips: RecipeStrip[], summary
       'Mill stock to thickness',
       face
         ? `Joint one face of each board flat, then plane it to thickness: ${size(summary.roughThicknessUm)} for every strip.`
-        : `Joint one face of each board flat, then plane it to thickness. In edge grain the stock thickness becomes the strip width, so mill for each strip (strip count × species and thickness): ${thicknesses}.`,
+        : `Joint one face of each board flat, then plane it to the one thickness shown on its stock layout. In edge grain the stock thickness becomes the strip width, so strips of different widths come from different boards: ${thicknesses}.`,
     ],
     [
       'Crosscut to rough length',
@@ -136,6 +149,7 @@ export function generateBoardRecipe(design: CuttingBoardDesignV1): BoardRecipeRe
       boardsRequired,
       boardFeet: stock && boardsRequired !== null ? boardFeet(stock, boardsRequired) : null,
       costCents: own?.estimatedCostCents ?? null,
+      millGroups: millGroups(own?.plans ?? []),
     }
   })
 
@@ -163,6 +177,6 @@ export function generateBoardRecipe(design: CuttingBoardDesignV1): BoardRecipeRe
     stripList,
     materialList,
     stockLayouts: plan?.species ?? [],
-    steps: buildable ? buildSteps(design, stripList, summary, warnings) : [],
+    steps: buildable ? buildSteps(design, materialList, stripList, summary, warnings) : [],
   }
 }

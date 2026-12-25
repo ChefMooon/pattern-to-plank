@@ -36,7 +36,11 @@ function layoutOf(design: CuttingBoardDesignV1) {
     species: [{
       speciesId: 'maple',
       stock: design.stockBySpecies.maple,
-      strips: boardGeometry(design).map(({ exact }) => ({ lengthEighths: exact.roughLength, ripWidthEighths: exact.ripWidth })),
+      strips: boardGeometry(design).map(({ exact }) => ({
+        lengthEighths: exact.roughLength,
+        ripWidthEighths: exact.ripWidth,
+        millThicknessEighths: exact.requiredStockThickness,
+      })),
     }],
   })
 }

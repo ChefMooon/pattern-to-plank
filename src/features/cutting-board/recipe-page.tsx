@@ -43,7 +43,7 @@ function RecoveryWarning({ recovery }: { recovery: LockedLibrary }) {
   )
 }
 
-/** Letters the strip sizes of each species, A onwards, in the order the layout lists them. */
+/** Letters the strip groups of each species, A onwards, in the order the layout lists them. */
 function stripGroups({ stockLayouts, stripList }: BoardRecipeResult): Map<string, StripGroup[]> {
   let next = 0
   return new Map(stockLayouts.map((layout) => [
@@ -55,7 +55,10 @@ function stripGroups({ stockLayouts, stripList }: BoardRecipeResult): Map<string
       widthUm: part.width,
       lengthUm: part.length!,
       numbers: stripList
-        .filter((strip) => strip.speciesId === layout.speciesId && fromEighthUm(strip.exact.ripWidth) === part.width)
+        .filter((strip) =>
+          strip.speciesId === layout.speciesId
+          && strip.requiredStockThicknessUm === part.millThicknessUm
+          && fromEighthUm(strip.exact.ripWidth) === part.width)
         .map((strip) => strip.number),
     })),
   ]))
@@ -162,6 +165,27 @@ function Recipe({ recipe }: { recipe: BoardRecipeResult }) {
                 <td className="mono">{totalBoardFeet.toFixed(2)}</td>
               </tr>
             </tfoot>
+          </table>
+        </div>
+        <h3 id="recipe-mill">Thickness to mill</h3>
+        <div className="recipe__scroll" role="region" aria-labelledby="recipe-mill" tabIndex={0}>
+          <table className="recipe__table" aria-labelledby="recipe-mill">
+            <thead>
+              <tr>
+                <th scope="col">Species</th>
+                <th scope="col">Plane to</th>
+                <th scope="col">Boards</th>
+              </tr>
+            </thead>
+            <tbody>
+              {materialList.flatMap(({ speciesId, speciesName, millGroups }) => millGroups.map(({ thicknessUm, boards }) => (
+                <tr key={`${speciesId}:${thicknessUm}`}>
+                  <th scope="row">{speciesName}</th>
+                  <td className="mono">{size(thicknessUm)}</td>
+                  <td className="mono">{boards}</td>
+                </tr>
+              )))}
+            </tbody>
           </table>
         </div>
       </section>

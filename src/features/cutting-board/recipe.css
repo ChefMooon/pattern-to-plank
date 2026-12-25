@@ -19,6 +19,7 @@
 .recipe__table thead th { background: var(--surface-subtle); }
 .recipe__table td.mono { white-space: nowrap; }
 .recipe__table tfoot td:nth-child(4) { white-space: normal; }
+.stock-layout__mill { font-weight: 600; }
 
 .stock-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--space-3); }
 /* The drawing scales its labels with itself: the minimum width keeps them at least 12px. */

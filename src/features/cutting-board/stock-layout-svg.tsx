@@ -49,6 +49,7 @@ export function StockLayoutSvg({ plan, stock, groups, speciesName, boardNumber, 
       <figcaption>
         <h3>{title}</h3>
         <p className="mono">{size(lengthUm)} × {size(widthUm)} × {size(thicknessUm)}</p>
+        <p className="stock-layout__mill">Plane to <span className="mono">{size(plan.millThicknessUm)}</span> thick before cutting</p>
       </figcaption>
       <div className="recipe__scroll" role="region" aria-label={`${title} drawing`} tabIndex={0}>
         {/* The plan's x runs across the stock width and y along its length, so they swap here. */}
@@ -56,7 +57,7 @@ export function StockLayoutSvg({ plan, stock, groups, speciesName, boardNumber, 
           className="stock-layout__svg mono"
           viewBox={`0 0 ${lengthUm} ${widthUm}`}
           role="img"
-          aria-label={`${title}: ${count(plan.placements.length)} placed on ${size(lengthUm)} by ${size(widthUm)} stock`}
+          aria-label={`${title}: ${count(plan.placements.length)} placed on ${size(lengthUm)} by ${size(widthUm)} stock planed to ${size(plan.millThicknessUm)}`}
         >
           <defs>
             <pattern id={patternId} width={hatch} height={hatch} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

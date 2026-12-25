@@ -1,5 +1,8 @@
 // Sheet-layout adapter over @chefmooon/cutlist-core. The package is given integer eighths of a um so
 // that exact fits stay exact; everything returned is in um (multiples of 0.125).
+//
+// A stock board is planed to one thickness before it is cut, so each species is laid out once per
+// strip thickness and no board holds two.
 import {
   optimizeSheets,
   UM_PER_INCH,
@@ -17,8 +20,14 @@ import type { LumberStock, RoughStrip, SpeciesLayoutInput } from './types'
 
 export type { LumberStock, RoughStrip, SpeciesLayoutInput }
 
-/** A sheet plan without the package's cost, which is synthetic for unpriced stock. */
-export type StockPlan = Omit<SheetPlan, 'cost'>
+/** One stock board: a sheet plan without the package's cost, which is synthetic for unpriced stock. */
+export type StockPlan = Omit<SheetPlan, 'cost'> & {
+  /** Thickness to plane this board to before cutting it, in whole um like a strip's `requiredStockThicknessUm`. */
+  millThicknessUm: number
+}
+
+/** Strips of one size that are cut from boards of one thickness. */
+export type StockPart = SheetPart & { millThicknessUm: number }
 
 export type LayoutVerification = {
   valid: boolean
@@ -29,8 +38,9 @@ export type LayoutVerification = {
 
 export type SpeciesLayout = {
   speciesId: string
-  /** Strips grouped by size; `plans[].placements[].partId` refers to these ids. */
-  parts: SheetPart[]
+  /** Strips grouped by thickness and size; `plans[].placements[].partId` refers to these ids. */
+  parts: StockPart[]
+  /** The stock boards, those of one thickness together. */
   plans: StockPlan[]
   warnings: PlanWarning[]
   verification: LayoutVerification
@@ -50,10 +60,21 @@ export type BoardStockLayout = {
   estimatedCostCents: number | null
 }
 
-function groupStrips(speciesId: string, strips: RoughStrip[]): SheetPart[] {
+/** Strips by the thickness they are milled to, in the order each thickness first appears. */
+function groupByThickness(strips: RoughStrip[]): Map<number, RoughStrip[]> {
+  const groups = new Map<number, RoughStrip[]>()
+  for (const strip of strips) {
+    const group = groups.get(strip.millThicknessEighths)
+    if (group) group.push(strip)
+    else groups.set(strip.millThicknessEighths, [strip])
+  }
+  return groups
+}
+
+function groupStrips(speciesId: string, millThicknessEighths: number, strips: RoughStrip[]): SheetPart[] {
   const parts = new Map<string, SheetPart>()
   for (const { lengthEighths, ripWidthEighths } of strips) {
-    const id = `${speciesId}:${fromEighthUm(lengthEighths)}x${fromEighthUm(ripWidthEighths)}`
+    const id = `${speciesId}:${fromEighthUm(millThicknessEighths)}:${fromEighthUm(lengthEighths)}x${fromEighthUm(ripWidthEighths)}`
     const part = parts.get(id)
     if (part) part.quantity += 1
     else parts.set(id, { id, length: lengthEighths, width: ripWidthEighths, quantity: 1, grainLocked: true })
@@ -78,8 +99,9 @@ function toUmTree(node: SheetCutTree): SheetCutTree {
 }
 
 // Copies fields by name so that `cost` is left behind.
-function toStockPlan({ stockId, stockCount, ownedUsed, usedArea, wasteArea, layout, placements, cutTree, offcuts }: SheetPlan): StockPlan {
+function toStockPlan({ stockId, stockCount, ownedUsed, usedArea, wasteArea, layout, placements, cutTree, offcuts }: SheetPlan, millThicknessUm: number): StockPlan {
   return {
+    millThicknessUm,
     stockId,
     stockCount,
     ownedUsed,
@@ -95,39 +117,51 @@ function toStockPlan({ stockId, stockCount, ownedUsed, usedArea, wasteArea, layo
 export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesLayoutInput & { kerfUm: number }): SpeciesLayout {
   // Invalid prices count as priced so they reach cutlist-core, which rejects them.
   const isPriced = stock.priceCents != null && stock.priceCents !== 0
-  const parts = groupStrips(speciesId, strips)
-  const problem: SheetProblem = {
-    parts,
-    stock: [{
-      id: speciesId,
-      length: toEighthUm(stock.lengthUm),
-      width: toEighthUm(stock.widthUm),
-      thickness: stock.thicknessUm === undefined ? undefined : toEighthUm(stock.thicknessUm),
-      price: isPriced ? stock.priceCents! : syntheticPrice(stock),
-    }],
-    kerf: toEighthUm(kerfUm),
-    // Trim comes off all four edges; end trim, jointing and flattening are already included in each strip size.
-    trim: 0,
+  const sheet = {
+    id: speciesId,
+    length: toEighthUm(stock.lengthUm),
+    width: toEighthUm(stock.widthUm),
+    thickness: stock.thicknessUm === undefined ? undefined : toEighthUm(stock.thicknessUm),
+    price: isPriced ? stock.priceCents! : syntheticPrice(stock),
   }
-  const result = optimizeSheets(problem)
-  const independent = verifySheetPlan(problem, result.plans)
+
+  const groups = [...groupByThickness(strips)].map(([millThicknessEighths, own]) => {
+    const problem: SheetProblem = {
+      parts: groupStrips(speciesId, millThicknessEighths, own),
+      stock: [sheet],
+      kerf: toEighthUm(kerfUm),
+      // Trim comes off all four edges; end trim, jointing and flattening are already included in each strip size.
+      trim: 0,
+    }
+    const result = optimizeSheets(problem)
+    const independent = verifySheetPlan(problem, result.plans)
+    return { millThicknessUm: Math.round(fromEighthUm(millThicknessEighths)), parts: problem.parts, result, independent }
+  })
+
   const errors = new Map(
-    [...result.verification.errors, ...independent.errors].map((error) => [`${error.code}|${error.partId}|${error.message}`, error]),
+    groups
+      .flatMap(({ result, independent }) => [...result.verification.errors, ...independent.errors])
+      .map((error) => [`${error.code}|${error.partId}|${error.message}`, error]),
   )
+  const optimizerValid = groups.every(({ result }) => result.verification.valid)
+  const independentValid = groups.every(({ independent }) => independent.valid)
 
   return {
     speciesId,
-    parts: parts.map((part) => ({ ...part, length: fromEighthUm(part.length!), width: fromEighthUm(part.width!) })),
-    plans: result.plans.map(toStockPlan),
-    warnings: result.warnings,
+    parts: groups.flatMap(({ millThicknessUm, parts }) =>
+      parts.map((part) => ({ ...part, length: fromEighthUm(part.length!), width: fromEighthUm(part.width!), millThicknessUm }))),
+    plans: groups.flatMap(({ millThicknessUm, result }) => result.plans.map((plan) => toStockPlan(plan, millThicknessUm))),
+    warnings: groups.flatMap(({ result }) => result.warnings),
     verification: {
-      valid: result.verification.valid && independent.valid,
-      optimizerValid: result.verification.valid,
-      independentValid: independent.valid,
+      valid: optimizerValid && independentValid,
+      optimizerValid,
+      independentValid,
       errors: [...errors.values()],
     },
     isPriced,
-    estimatedCostCents: isPriced ? result.plans.reduce((sum, plan) => sum + plan.cost, 0) : null,
+    estimatedCostCents: isPriced
+      ? groups.flatMap(({ result }) => result.plans).reduce((sum, plan) => sum + plan.cost, 0)
+      : null,
   }
 }
 

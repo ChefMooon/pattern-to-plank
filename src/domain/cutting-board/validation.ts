@@ -197,7 +197,11 @@ export function validateBoard(design: CuttingBoardDesignV1): BoardValidation {
       stock: stockFor(design, speciesId)!,
       strips: strips
         .filter((strip) => strip.speciesId === speciesId)
-        .map(({ exact }) => ({ lengthEighths: exact.roughLength, ripWidthEighths: exact.ripWidth })),
+        .map(({ exact }) => ({
+          lengthEighths: exact.roughLength,
+          ripWidthEighths: exact.ripWidth,
+          millThicknessEighths: exact.requiredStockThickness,
+        })),
     })),
   })
 

@@ -172,10 +172,15 @@ test.describe('on a phone', () => {
 
   test('the recipe tables fit and the drawings say they can be swiped', async ({ page }) => {
     await startPrep(page)
+    // A second walnut width, so walnut is milled to two thicknesses.
+    const field = controls(page).getByRole('textbox', { name: 'Width' })
+    await field.fill('1 1/4')
+    await field.press('Enter')
     await page.goto('/recipe')
+    await expect(page.getByRole('table', { name: 'Thickness to mill' }).locator('tbody tr')).toHaveCount(4)
     for (const unit of ['in', 'mm']) {
       await page.getByRole('button', { name: unit, exact: true }).tap()
-      for (const name of ['Strip list', 'Material needed']) {
+      for (const name of ['Strip list', 'Material needed', 'Thickness to mill']) {
         expect(await page.getByRole('region', { name }).evaluate((region) => region.scrollWidth - region.clientWidth), `${name} in ${unit}`).toBeLessThanOrEqual(0)
       }
     }

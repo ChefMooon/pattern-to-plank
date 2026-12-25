@@ -70,6 +70,7 @@ function toInput(board: Board, prices: Record<string, number | null> = {}): Spec
       .map((strip) => ({
         lengthEighths: toEighthUm(umFromInches(board.length + END_TRIM)),
         ripWidthEighths: toEighthUm(umFromInches(board.grain === 'face' ? strip.width + JOINTING : board.thickness + FLATTENING)),
+        millThicknessEighths: toEighthUm(umFromInches(board.grain === 'face' ? board.thickness + FLATTENING : strip.width + JOINTING)),
       })),
   }))
 }
@@ -119,9 +120,9 @@ describe('fixtures', () => {
 
 describe('cutlist proof', () => {
   it.each([
-    ['A: 9-strip edge grain', boardA, { walnut: 1, maple: 1, cherry: 1 }],
+    ['A: 9-strip edge grain', boardA, { walnut: 1, maple: 2, cherry: 2 }],
     ['B: 24-strip face grain', boardB, { walnut: 1, maple: 1, cherry: 1, 'white-oak': 1 }],
-    ['C: 40-strip edge grain', boardC, { walnut: 7, maple: 7 }],
+    ['C: 40-strip edge grain', boardC, { walnut: 8, maple: 8 }],
   ])('lays out board %s', (_name, board, expectedBoards) => {
     const species = toInput(board)
     const layout = plan(species)
@@ -130,18 +131,22 @@ describe('cutlist proof', () => {
     expect(boardCounts(layout)).toEqual(expectedBoards)
   })
 
-  it('groups identical strips into one grain-locked part', () => {
+  it('groups identical strips of one thickness into one grain-locked part', () => {
     const layout = plan(toInput(boardA))
+    const part = (quantity: number, finishedWidth: number) => ({
+      id: expect.any(String),
+      length: umFromInches(19),
+      width: umFromInches(1.625),
+      quantity,
+      grainLocked: true,
+      millThicknessUm: umFromInches(finishedWidth + JOINTING),
+    })
 
-    for (const result of layout.species) {
-      expect(result.parts).toEqual([{
-        id: expect.any(String),
-        length: umFromInches(19),
-        width: umFromInches(1.625),
-        quantity: 3,
-        grainLocked: true,
-      }])
-    }
+    expect(layout.species.map((result) => result.parts)).toEqual([
+      [part(3, 1 + 3 / 8)],
+      [part(2, 1 + 3 / 8), part(1, 1 + 7 / 16)],
+      [part(2, 1 + 3 / 8), part(1, 1 + 7 / 16)],
+    ])
   })
 
   it('D: plans unpriced stock without exposing a price', () => {
@@ -166,10 +171,10 @@ describe('cutlist proof', () => {
     expectValidLayout(layout, species)
     expect(layout.species.map((result) => [result.speciesId, result.isPriced, result.estimatedCostCents])).toEqual([
       ['walnut', true, 4200],
-      ['maple', true, 2500],
+      ['maple', true, 5000],
       ['cherry', false, null],
     ])
-    expect(layout.estimatedCostCents).toBe(6700)
+    expect(layout.estimatedCostCents).toBe(9200)
     expect(layout.hasUnpricedStock).toBe(true)
     expect(layout.unpricedSpeciesIds).toEqual(['cherry'])
   })
@@ -177,7 +182,7 @@ describe('cutlist proof', () => {
   it('multiplies the price by the boards used', () => {
     const layout = plan(toInput(boardC, { walnut: 1000, maple: 300 }))
 
-    expect(layout.estimatedCostCents).toBe(7 * 1000 + 7 * 300)
+    expect(layout.estimatedCostCents).toBe(8 * 1000 + 8 * 300)
     expect(layout.hasUnpricedStock).toBe(false)
   })
 
@@ -186,7 +191,7 @@ describe('cutlist proof', () => {
     ['longer than the stock', { lengthEighths: toEighthUm(umFromInches(50)), ripWidthEighths: toEighthUm(umFromInches(2)) }],
   ])('F: rejects a strip %s', (_name, strip) => {
     const [walnut] = toInput(boardA)
-    const layout = plan([{ ...walnut!, strips: [strip] }])
+    const layout = plan([{ ...walnut!, strips: [{ ...strip, millThicknessEighths: toEighthUm(umFromInches(STOCK.thickness)) }] }])
 
     expect(layout.valid).toBe(false)
     expect(layout.species[0]!.verification.valid).toBe(false)

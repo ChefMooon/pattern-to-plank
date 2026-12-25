@@ -63,7 +63,7 @@ describe('recipe page', () => {
     expect(steps()[0]).toHaveTextContent('01Mill stock to thickness')
     expect(steps()[7]).toHaveTextContent('08Finish')
     expect(drawings().length).toBeGreaterThanOrEqual(3)
-    expect(drawings()[0]).toHaveAccessibleName(/^Black Walnut board 1 of \d+: \d+ strips? placed on 48" by 6" stock$/)
+    expect(drawings()[0]).toHaveAccessibleName(/^Black Walnut board 1 of \d+: \d+ strips? placed on 48" by 6" stock planed to 1\s9\/16"$/)
 
     const patterns = [...document.querySelectorAll('pattern')].map((pattern) => pattern.id)
     expect(new Set(patterns).size).toBe(drawings().length)
@@ -187,6 +187,52 @@ describe('recipe page', () => {
 
     await user.click(screen.getByRole('button', { name: 'mm' }))
     expect(localStorage.getItem(STORAGE_KEY)).toBe('{not json')
+  })
+})
+
+describe('mixed widths in one species', () => {
+  /** The prep board with its first walnut strip narrower than the other two. */
+  const narrowFirstStrip = (design: CuttingBoardDesignV1) => {
+    design.strips[0]!.widthUm = umFromInches(1.25)
+    design.stockBySpecies.walnut.priceCents = 2450
+  }
+  const walnutBoards = () => screen.getAllByRole('figure').slice(0, 2)
+  const milled = () => rows('Thickness to mill').slice(1).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
+
+  it('labels each walnut board with its own thickness everywhere, in inches and millimetres', async () => {
+    seed(narrowFirstStrip)
+    const user = open()
+
+    for (const [unit, thin, thick, stock] of [
+      ['in', '1\u00A05/16"', '1\u00A09/16"', '48" by 6"'],
+      ['mm', '33.3 mm', '39.7 mm', '1219.2 mm by 152.4 mm'],
+    ]) {
+      await user.click(screen.getByRole('button', { name: unit }))
+      // Matchers that collapse whitespace see the no-break space of a fraction as a space.
+      const [shownThin, shownThick] = [thin, thick].map((size) => size!.replace('\u00A0', ' '))
+
+      // Walnut's two thicknesses, then maple and cherry.
+      expect(milled()).toEqual([[thin, '1'], [thick, '1'], [thin, '1'], [thick, '1']])
+      const [, walnut, , , total] = rows('Material needed')
+      expect(within(walnut!).getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['2', '$49.00', '7.00'])
+      expect(total).toHaveTextContent('4$49.00 (excludes unpriced species)14.00')
+
+      const [first, second] = walnutBoards()
+      expect(first).toHaveTextContent(`Plane to ${shownThin} thick before cutting`)
+      expect(second).toHaveTextContent(`Plane to ${shownThick} thick before cutting`)
+      expect(within(first!).getByRole('img')).toHaveAccessibleName(
+        `Black Walnut board 1 of 2: 1 strip placed on ${stock} stock planed to ${thin}`,
+      )
+      expect(within(second!).getByRole('img')).toHaveAccessibleName(
+        `Black Walnut board 2 of 2: 2 strips placed on ${stock} stock planed to ${thick}`,
+      )
+      expect(within(first!).getByRole('listitem')).toHaveTextContent(/^A: 1 strip, .*\(strip list #1\)$/)
+      expect(within(second!).getByRole('listitem')).toHaveTextContent(/^B: 2 strips, .*\(strip list #5, #9\)$/)
+
+      expect(rows('Strip list')[1]).toHaveTextContent(shownThin!)
+      expect(rows('Strip list')[5]).toHaveTextContent(shownThick!)
+      expect(steps()[0]).toHaveTextContent(`1 Black Walnut board to ${shownThin}; 1 Black Walnut board to ${shownThick}; 1 Hard Maple board to`)
+    }
   })
 })
 

@@ -229,11 +229,14 @@ test('a buildable recipe lists strips, material, layouts and steps, and prints w
   await expect(material.locator('tbody th')).toHaveText(['Black Walnut', 'Hard Maple', 'American Cherry'])
   await expect(material.locator('tbody tr').nth(0).locator('td')).toHaveText(['48" × 6" × 1 3/4"', '1', 'Price not set', '3.50'])
   await expect(material.locator('tfoot td')).toHaveText(['', '3', 'Price not set', '10.50'])
+  await expect(page.getByRole('table', { name: 'Thickness to mill' }).locator('tbody tr')).toHaveText([
+    /Black Walnut\s*1\s9\/16"\s*1/, /Hard Maple\s*1\s5\/16"\s*1/, /American Cherry\s*1\s9\/16"\s*1/,
+  ])
 
   const drawings = page.getByRole('img', { name: /board 1 of 1/ })
   await expect(drawings).toHaveCount(3)
-  for (const [index, [name, count]] of ([['Black Walnut', 3], ['Hard Maple', 4], ['American Cherry', 2]] as const).entries()) {
-    await expect(drawings.nth(index)).toHaveAccessibleName(`${name} board 1 of 1: ${count} strips placed on 48" by 6" stock`)
+  for (const [index, [name, count, mill]] of ([['Black Walnut', 3, '1 9/16"'], ['Hard Maple', 4, '1 5/16"'], ['American Cherry', 2, '1 9/16"']] as const).entries()) {
+    await expect(drawings.nth(index)).toHaveAccessibleName(`${name} board 1 of 1: ${count} strips placed on 48" by 6" stock planed to ${mill}`)
     await expect(drawings.nth(index).locator('.stock-layout__part')).toHaveCount(count)
   }
 
@@ -260,6 +263,34 @@ test('a buildable recipe lists strips, material, layouts and steps, and prints w
   await expect(drawings).toHaveCount(3)
   await expect(drawings.first()).toBeVisible()
   await expect(stripRows.first()).toBeVisible()
+})
+
+test('mixed widths of one species are cut from boards of their own thickness, in inches and millimetres', async ({ page }) => {
+  await startExample(page, PREP)
+  await stripButton(page, 0).click()
+  await widthField(page).fill('1 1/4')
+  await widthField(page).press('Enter')
+  await expect(page.locator('.editor__summary')).toContainText('4 boards')
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Recipe' }).click()
+
+  const material = page.getByRole('table', { name: 'Material needed' })
+  const milled = page.getByRole('table', { name: 'Thickness to mill' }).getByRole('row').filter({ hasText: 'Black Walnut' }).getByRole('cell')
+  const walnut = page.getByRole('figure').filter({ has: page.getByRole('heading', { name: /^Black Walnut board/ }) })
+  const millStep = page.getByRole('list', { name: 'Build steps' }).getByRole('listitem').first()
+  for (const [unit, thin, thick] of [['in', '1 5/16"', '1 9/16"'], ['mm', '33.3 mm', '39.7 mm']] as const) {
+    await page.getByRole('button', { name: unit, exact: true }).click()
+    await expect(milled).toHaveText([thin, '1', thick, '1'])
+    await expect(material.locator('tbody tr').nth(0).locator('td').nth(1)).toHaveText('2')
+    await expect(material.locator('tfoot td')).toHaveText(['', '4', 'Price not set', '14.00'])
+    await expect(walnut).toHaveCount(2)
+    await expect(walnut.nth(0)).toContainText(`Plane to ${thin} thick before cutting`)
+    await expect(walnut.nth(0).locator('.stock-layout__part')).toHaveCount(1)
+    await expect(walnut.nth(0).getByRole('listitem')).toContainText('(strip list #1)')
+    await expect(walnut.nth(1)).toContainText(`Plane to ${thick} thick before cutting`)
+    await expect(walnut.nth(1).locator('.stock-layout__part')).toHaveCount(2)
+    await expect(walnut.nth(1).getByRole('listitem')).toContainText('(strip list #5, #9)')
+    await expect(millStep).toContainText(`1 Black Walnut board to ${thin}; 1 Black Walnut board to ${thick}`)
+  }
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {

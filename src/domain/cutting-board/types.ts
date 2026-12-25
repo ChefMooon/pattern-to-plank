@@ -32,6 +32,8 @@ export type CuttingBoardDesignV1 = {
 export type RoughStrip = {
   lengthEighths: number
   ripWidthEighths: number
+  /** Thickness the stock board it is cut from is planed to. */
+  millThicknessEighths: number
 }
 
 export type LumberStock = {
