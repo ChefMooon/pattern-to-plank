@@ -130,6 +130,8 @@ test('dark menu hover is visibly distinct from its surface', async ({ page }) =>
   await page.getByRole('button', { name: 'Example actions' }).click()
   const menu = page.getByRole('menu')
   const item = menu.getByRole('menuitem', { name: 'About this app' })
+  // The web font rewraps the text above, which moves the menu away from the pointer.
+  await page.evaluate(() => document.fonts.ready.then(() => {}))
   await item.hover()
   const surface = await menu.evaluate((element) => getComputedStyle(element).backgroundColor)
   // Reduced motion leaves a 0.01ms transition, so the color is still the old one until the next frame.
