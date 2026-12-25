@@ -133,7 +133,8 @@ An imported design whose id is taken gets a new one, so it never replaces a
 saved design.
 
 Introduce further persistence explicitly and record lasting boundaries in an ADR.
-Environment variables are not currently declared by the repository.
+The app declares no environment variables. The browser test configuration reads
+`PLAYWRIGHT_PORT` (see section 7).
 
 ## 5. Boundaries and invariants
 
@@ -184,8 +185,9 @@ GitHub Actions runs typecheck, lint, component tests, build, Microsoft Edge
 browser tests, and browser artifact upload on pushes and pull requests.
 Vitest is configured for `src/**/*.test.{ts,tsx}` and
 `vite-plugins/**/*.test.ts` under jsdom. Playwright starts
-Vite on `127.0.0.1:4173`, runs Microsoft Edge tests from `e2e/`, and retains
-screenshots and traces under `test-results/` on failures.
+Vite on `127.0.0.1:4173` (set `PLAYWRIGHT_PORT` to use another port), runs
+Microsoft Edge tests from `e2e/`, and retains screenshots and traces under
+`test-results/` on failures.
 
 Deployment publishes `dist/` to a static host and configures SPA fallback.
 `public/_redirects` contains `/* /index.html 200` for compatible hosts.
@@ -333,4 +335,4 @@ Focus starts on the dialog, or on a descendant matching `initialFocusSelector` (
 - `npm run test:watch` watches component tests.
 - Run `npm run test:e2e` for Microsoft Edge browser tests (`npx playwright install msedge` once if Edge is missing). The project tests in Edge rather than Playwright's bundled Chromium; shell coverage verifies navigation, current-page state, responsive widths, and footer placement. The showcase and dropdown browser journeys are in `e2e/components.spec.ts` and `e2e/dropdown.spec.ts`, and the designer, saved design, recipe, print and touch journeys are in `e2e/cutting-board.spec.ts`.
 
-Playwright starts its own Vite server on `127.0.0.1:4173` and stops it after the run. Leave that port free. Browser coverage checks the app's not-found navigation, modal keyboard focus, dismissal, focus restoration, narrow/medium/wide layouts, and form validation. Screenshots and traces for failures are saved under `test-results/`. Component tests mock dialog methods because jsdom does not implement the browser top layer; use browser tests to verify real focus behavior. CI runs both suites and uploads browser failure artifacts. These checks do not replace screen reader or deployed-host validation.
+Playwright starts its own Vite server on `127.0.0.1:4173` and stops it after the run. Leave that port free, or set `PLAYWRIGHT_PORT` to another one (the default is `4173`). Browser coverage checks the app's not-found navigation, modal keyboard focus, dismissal, focus restoration, narrow/medium/wide layouts, and form validation. Screenshots and traces for failures are saved under `test-results/`. Component tests mock dialog methods because jsdom does not implement the browser top layer; use browser tests to verify real focus behavior. CI runs both suites and uploads browser failure artifacts. These checks do not replace screen reader or deployed-host validation.

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { Disclosure } from './disclosure'
 import { Modal } from './modal'
 
 it('labels the dialog, focuses the requested control, and restores focus and scroll on close', () => {
@@ -33,4 +34,34 @@ it('honors dismissal options and does not dismiss on dialog padding', () => {
   expect(onClose).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
   expect(onClose).toHaveBeenCalledOnce()
+})
+
+it('wraps Tab through a summary and skips the contents of a closed disclosure', () => {
+  // jsdom has no layout; Edge reports boxes even for contents of a closed <details>.
+  const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([new DOMRect()] as unknown as DOMRectList)
+  const expectWrap = (last: HTMLElement) => {
+    const close = screen.getByRole('button', { name: 'Close dialog' })
+    last.focus()
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(close).toHaveFocus()
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
+    expect(last).toHaveFocus()
+  }
+  try {
+    const single = render(<Modal open onClose={vi.fn()} title="Options"><Disclosure summary="More details"><button type="button">Inside</button></Disclosure></Modal>)
+    const summary = screen.getByText('More details')
+    expectWrap(summary)
+    summary.closest('details')!.open = true
+    expectWrap(screen.getByText('Inside'))
+    single.unmount()
+
+    const nested = render(<Modal open onClose={vi.fn()} title="Options"><Disclosure summary="Outer"><Disclosure summary="Inner" open><button type="button">Deep</button></Disclosure></Disclosure></Modal>)
+    expectWrap(screen.getByText('Outer'))
+    nested.unmount()
+
+    render(<Modal open onClose={vi.fn()} title="Options"><button type="button">Before</button><details><summary tabIndex={-1}>Untabbable</summary></details></Modal>)
+    expectWrap(screen.getByText('Before'))
+  } finally {
+    rects.mockRestore()
+  }
 })

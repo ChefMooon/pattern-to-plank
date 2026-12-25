@@ -53,8 +53,10 @@ export function Modal({ open, onClose, title, subtitle, children, header, footer
       onKeyDown={(event) => {
         if (event.key !== 'Tab') return
         const dialog = event.currentTarget
-        const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]'))
-          .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled, [inert], [inert] *') && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden')
+        const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, details > summary:first-of-type, [tabindex]'))
+          .filter((element) => (element.matches('details > summary:first-of-type') ? element.getAttribute('tabindex') !== '-1' : element.tabIndex >= 0)
+            // Edge still reports layout boxes inside a closed <details>, so match its contents here.
+            && !element.matches(':disabled, [inert], [inert] *, details:not([open]) > :not(summary:first-of-type), details:not([open]) > :not(summary:first-of-type) *') && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden')
         const first = controls[0]
         const last = controls[controls.length - 1]
         if (!first) { event.preventDefault(); dialog.focus(); return }
