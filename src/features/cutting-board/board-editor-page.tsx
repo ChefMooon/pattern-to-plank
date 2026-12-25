@@ -216,7 +216,10 @@ export function BoardEditorPage() {
   return (
     <div className="editor">
       <div className="editor__toolbar">
-        <h1 ref={headingRef} tabIndex={-1}>{blocked ? (isUnavailable(recovery) ? 'Storage is not available' : 'Saved designs could not be loaded') : picking ? 'Start a new board' : design.name}</h1>
+        <div className="editor__title">
+          <h1 ref={headingRef} tabIndex={-1}>{blocked ? (isUnavailable(recovery) ? 'Storage is not available' : 'Saved designs could not be loaded') : picking ? 'Start a new board' : design.name}</h1>
+          {!intro && <Badge variant={recipe.buildable ? 'success' : 'error'}>{recipe.buildable ? 'Buildable' : 'Not buildable'}</Badge>}
+        </div>
         {!intro && <>
         <div className="editor__segment" role="group" aria-label="Grain">
           {GRAINS.map(([value, label]) => (
@@ -259,10 +262,7 @@ export function BoardEditorPage() {
           <Button variant="outline" disabled={strips.length < 2} onClick={mirror}>Mirror</Button>
           <Button onClick={addStrip}><Plus aria-hidden="true" />Add strip</Button>
         </div>
-        <div className="action-row">
-          <ButtonLink to="/recipe" variant="outline">View &amp; print recipe</ButtonLink>
-          <Badge variant={recipe.buildable ? 'success' : 'error'}>{recipe.buildable ? 'Buildable' : 'Not buildable'}</Badge>
-        </div>
+        <ButtonLink to="/recipe" variant="outline">View &amp; print recipe</ButtonLink>
         </>}
         {/* Kept in place on the first screen too, so closing the dialog can return focus to it. */}
         {!blocked && <Button variant="outline" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" />Designs</Button>}

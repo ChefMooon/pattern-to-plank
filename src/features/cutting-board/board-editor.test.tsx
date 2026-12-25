@@ -195,6 +195,27 @@ describe('strip editing', () => {
   })
 })
 
+describe('toolbar', () => {
+  const title = () => screen.getByRole('heading', { level: 1 }).parentElement!
+
+  it('keeps the buildability badge beside the heading on the board view', () => {
+    open()
+    expect(title()).toHaveClass('editor__title')
+    expect(within(title()).getByText('Buildable')).toHaveClass('badge')
+  })
+
+  it('shows only the heading in the title on the starter picker, and focuses it after a reset', async () => {
+    localStorage.setItem(STORAGE_KEY, 'not json')
+    const { user } = open()
+    await user.click(button('Reset saved data'))
+    await user.click(button('Confirm'))
+    const heading = screen.getByRole('heading', { level: 1, name: 'Start a new board' })
+    expect(heading).toHaveFocus()
+    expect(title()).toHaveClass('editor__title')
+    expect(title().children).toHaveLength(1)
+  })
+})
+
 describe('typed sizes and units', () => {
   it('keeps the exact stored size through rounding, blur and unit toggles', async () => {
     const { user } = open()

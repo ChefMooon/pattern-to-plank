@@ -268,6 +268,64 @@ test('a buildable recipe lists strips, material, layouts and steps, and prints w
   await expect(stripRows.first()).toBeVisible()
 })
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the narrow designer keeps the board high on the screen and the handle off its edge in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 320, height: 640 })
+    await startExample(page, PREP)
+    await stripButton(page, 1).click()
+    await page.evaluate(() => window.scrollTo(0, 0))
+
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+    const header = await box('.site-header')
+    const toolbar = await box('.editor__toolbar')
+    expect(header.height + toolbar.height).toBeLessThanOrEqual(240)
+    expect((await box('.drawing')).y).toBeLessThanOrEqual(300)
+    expect((await box('.board')).y).toBeLessThanOrEqual(340)
+    for (const control of await page.locator('.editor__toolbar .button').all()) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(32)
+    }
+    const handle = await box('.strip__resize')
+    expect(320 - (handle.x + handle.width)).toBeGreaterThanOrEqual(4)
+    for (const label of await page.locator('.strip__width').all()) {
+      const text = (await label.boundingBox())!
+      expect(text.x + text.width).toBeLessThanOrEqual(handle.x)
+    }
+    await expect.poll(() => fitsWidth(page)).toBe(true)
+
+    // The numbers take their natural width, so the gaps around each × match.
+    const parts = await page.locator('.editor__size > span').evaluateAll((spans) => spans.map((span) => {
+      const { left, right, width } = span.getBoundingClientRect()
+      return { left, right, width }
+    }))
+    expect(parts[0]!.width).toBeLessThan(40)
+    for (const cross of [1, 3]) {
+      expect(Math.abs((parts[cross]!.left - parts[cross - 1]!.right) - (parts[cross + 1]!.left - parts[cross]!.right))).toBeLessThanOrEqual(2)
+    }
+
+    // The wider badge wraps the name, and the toolbar still keeps its height budget.
+    await inspector(page).getByText('Lumber stock', { exact: true }).click()
+    const thickness = inspector(page).getByRole('group', { name: 'Black Walnut' }).getByLabel('Stock thickness')
+    await thickness.fill('1')
+    await thickness.press('Enter')
+    const badge = page.locator('.editor__title .badge')
+    await expect(badge).toHaveText('Not buildable')
+    expect((await box('.site-header')).height + (await box('.editor__toolbar')).height).toBeLessThanOrEqual(240)
+
+    const name = 'Extraordinarilylongunbrokenboardname'.repeat(3)
+    await page.getByRole('button', { name: 'Designs' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Designs' })
+    await dialog.getByRole('button', { name: 'Rename' }).click()
+    await dialog.getByLabel('Design name').fill(name)
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    // One 20px line of text and its border: the long name never squeezes the badge.
+    expect((await badge.boundingBox())!.height).toBeLessThanOrEqual(24)
+    await expect.poll(() => fitsWidth(page)).toBe(true)
+  })
+}
+
 test.describe('touch', () => {
   test.use({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true })
 
