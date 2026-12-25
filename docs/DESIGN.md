@@ -16,9 +16,9 @@ This document describes the visual design of Pattern to Plank. The chosen visual
   - Surfaces: `--background`, `--surface`, `--surface-subtle`, `--surface-hover`, `--muted`, and `--well` (the board bench).
   - Text: `--foreground`, `--text-secondary`, `--muted-foreground`.
   - Accent: `--primary`, `--primary-hover`, `--primary-foreground`, `--accent-subtle`, `--accent-border`, `--focus`.
-  - Borders: `--border` for structural dividers only, `--border-strong` for ruler lines and emphasized dividers, and `--border-control` for the boundaries of interactive controls (at least 3:1 contrast).
+  - Borders: `--border` for structural dividers only, `--border-strong` for ruler lines and emphasized dividers, and `--border-control` for the boundaries of interactive controls. `--border-control` keeps at least 3:1 contrast on `--background`, `--surface`, `--surface-subtle`, `--surface-hover`, `--well`, and `--muted` in both themes.
   - Board drawing: `--ruler-tick`, `--ruler-major`, `--dim-line`, `--handle-bg`, `--board-shadow`.
-  - Status: `--danger`, `--success`, `--warning`, and the info, success, warning, and error surface and border pairs.
+  - Status: `--danger`, `--success`, `--warning`, and the info, success, warning, and error surface and border pairs. Light `--success` keeps at least 4.5:1 as text on every surface above and on `--success-surface`.
   - Shape and spacing: `--radius` (4px), `--radius-sm` (3px), `--space-1` to `--space-8`.
 - Wood species colors are board data, not theme tokens.
 - Avoid side-tab accent borders, gradient text or fills, glassmorphism, cards nested in cards, emoji as icons, decorative glows, heavy shadows on controls, and pill rounding on every element.
