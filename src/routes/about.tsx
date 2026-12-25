@@ -4,14 +4,15 @@ import { ButtonLink } from '@/components/ui/button-link'
 export const Route = createFileRoute('/about')({
   head: () => ({
     meta: [
-      { title: 'About | Web Static Template' },
-      { name: 'description', content: 'Learn about the tools and conventions in this web application starter.' },
+      { title: 'About | Pattern to Plank' },
+      { name: 'description', content: 'What Pattern to Plank is for and where it stands.' },
     ],
   }),
   component: () => (
     <div className="page-copy page-copy--narrow">
-      <h1>About this template</h1>
-      <p className="lead">This starter gives you a practical foundation for an accessible, responsive single-page application. Replace this content with information about your project.</p>
+      <h1>About</h1>
+      <p className="lead">Pattern to Plank will be a private, account-free web app for hobby woodworkers: design a cutting board, offcuts first, and get the plan to build it.</p>
+      <p>It is in early development. Your data will stay on your device.</p>
       <div><ButtonLink variant="outline" to="/">Back home</ButtonLink></div>
     </div>
   ),

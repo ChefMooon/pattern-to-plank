@@ -1,12 +1,11 @@
-# Web Static Template Architecture
+# Pattern to Plank Architecture
 
-This document describes the architecture implemented in the template now.
-Adopters should replace starter content and fill in application-specific
-boundaries while preserving the template patterns documented here.
+This document describes the architecture implemented now. Pattern to Plank is in
+early development: the cutting board design features are not built yet.
 
 ## 1. Shape
 
-The template is a client-rendered React 19 single-page application built with
+The app is a client-rendered React 19 single-page application built with
 Vite 8 and TanStack Router. TypeScript provides type safety, and styles use
 vanilla CSS custom properties rather than a utility framework. The generated
 site is static: `npm run build` outputs deployable files to `dist/`.
@@ -28,7 +27,7 @@ modules. Vite applies the React plugin and an `@` alias to `src/`.
 | `src/routeTree.gen.ts` | Generated TanStack route registration | Manual edits |
 | `src/components/` | Shared site header, footer, navigation items, theme behavior, reusable controls, and state panels | Product-specific route composition |
 | `src/components/ui/` | Native, accessible primitives and interaction behavior | Route-owned data rules |
-| `src/features/component-showcase/` | Demonstrations of the starter UI primitives and their showcase styles | Required application-only behavior |
+| `src/features/component-showcase/` | Demonstrations of the shared UI primitives and their showcase styles | Required application-only behavior |
 | `src/lib/` | Shared non-UI helpers | Route-specific presentation |
 | `src/styles/` | Shared design tokens, base rules, layout, and UI component styles | Feature-specific presentation or utility syntax |
 | `src/index.css` | Ordered imports for global CSS | Stylesheet rule ownership |
@@ -70,13 +69,13 @@ Cloudflare Pages-style fallback rule for compatible hosts.
 
 ## 4. Data and storage
 
-The starter does not define a backend, database, or application API. At runtime
-it stores only theme preference under the `web-static-template-theme` local
-storage key. The inline bootstrap in `index.html` and
+The app has no backend, database, or application API. At runtime it stores only
+the theme preference under the `pattern-to-plank-theme` local storage key. The inline bootstrap in `index.html` and
 `src/components/theme-context.ts` must agree on that key and supported values.
 
 Application-specific data and persistence must be chosen explicitly and
-documented in an ADR if they introduce lasting architecture boundaries.
+documented in an ADR if they introduce lasting architecture boundaries. User
+data is intended to stay on the device.
 Environment variables are not currently declared by the repository.
 
 ## 5. Boundaries and invariants
@@ -93,11 +92,8 @@ Environment variables are not currently declared by the repository.
   validation.
 - The default Vite base path is `/`; subdirectory deployments require matching
   Vite and TanStack base prefixes.
-- Template architecture claims must be verified against source rather than
-  copied as application-specific requirements.
 
-These boundaries help adopters retain a predictable template. Product vision
-and strategy remain placeholders until project creation.
+Product vision and strategy are not written yet.
 
 ## 6. External dependencies
 
@@ -109,7 +105,7 @@ Fontsource supplies Inter Variable locally. Phosphor supplies the default
 icon library. ESLint, Vitest, Testing Library, jsdom, and Playwright provide
 source validation and automated tests.
 
-No backend SDK or remote application service is included by the template.
+The app includes no backend SDK or remote application service.
 
 ## 7. Build, run and deploy
 
@@ -137,39 +133,20 @@ numbered ADRs.
 
 ## 9. Known gaps
 
-The template has no product-specific vision or strategy, application data
-model, API, or deployment credentials. Adopters must replace the VISION and
-STRATEGY stubs and fill in deployment-specific values.
+The app has no written vision or strategy, application data model, board
+editor, or chosen deployment target yet. `VISION.md` and `STRATEGY.md` will be
+written with the owner.
 
 Monitoring, rollback automation, hosting ownership, custom environment
 variables, and project domains are not established by the repository.
 Browser tests cannot verify a deployed host's rewrite behavior or security
 header configuration.
 
-## Starter customization and reference
-
-## Customize the starter
-
-Work through these files in order for a minimal rebrand:
-
-1. **Project identity:** rename the package in `package.json` and update this README's title.
-2. **Page content:** replace the sample Home content in `src/routes/index.tsx`, About content in `src/routes/about.tsx`, and the optional component examples in `src/features/component-showcase/`. Update each route's title and description metadata in `src/routes/` as well. Keep page titles and descriptions specific to their pages.
-3. **Shared shell:** change navigation labels and destinations in `src/components/nav-items.ts`, footer copy in `src/components/site-footer.tsx`, and shared metadata defaults in `src/routes/__root.tsx`. `SiteHeader` owns navigation and the theme toggle; the root route composes the shell; individual routes supply their own page metadata.
-4. **Browser defaults:** update the language, default title/description, and favicon reference in `index.html`. Add theme-color metadata if your project needs it. Replace `public/favicon.svg` with your own asset. `public/icons.svg` is an unused optional sprite; remove it if you do not need its symbols.
-5. **Visual system:** adjust the light tokens under `:root` and dark tokens under `:root.dark` in `src/styles/tokens.css`. Shared styles are organized in `src/styles/`; component showcase styles live in `src/features/component-showcase/showcase.css`. [`DESIGN.md`](DESIGN.md) describes the typography, color, layout, icon, motion, and accessibility conventions.
-6. **Theme behavior:** if you change the theme storage key, change it in both `src/components/theme-context.ts` and the pre-React theme bootstrap in `index.html`. The provider, bootstrap, storage key, and CSS palettes work together.
+## Reference
 
 Use Phosphor (`@phosphor-icons/react`) as the default icon library. Hide decorative icons from assistive technology and give icon-only controls accessible names.
 
-### Removing starter pieces
-
-- To remove About, delete `src/routes/about.tsx`, remove its entry from `src/components/nav-items.ts`, remove the Home call-to-action in `src/routes/index.tsx`, and update `e2e/shell.spec.ts`, which also uses the About link and `/about` route. The route generator will update the generated tree.
-- To remove the component showcase, delete `src/routes/components.tsx`, `src/features/component-showcase/`, `e2e/components.spec.ts`, and `e2e/dropdown.spec.ts`, and remove its entry from `src/components/nav-items.ts`. Its `.showcase*` styles live in `src/features/component-showcase/showcase.css` and are removed with that folder; no separate manual stylesheet step is needed. Keep or remove individual UI primitives based on whether the application uses them. The route generator updates the generated tree.
-- **Toggle only:** remove the `ThemeToggle` import and render from `src/components/site-header.tsx`, then delete `src/components/theme-toggle.tsx` if nothing else imports it. Theme support remains available to the rest of the app.
-- **Footer only:** remove the `SiteFooter` import and render from `src/routes/__root.tsx`, delete `src/components/site-footer.tsx`, and remove `.site-footer` from `src/styles/layout.css`.
-- **All theme support:** remove the `ThemeProvider` import and wrapper from `src/main.tsx`, then check imports before deleting `src/components/theme-toggle.tsx`, `src/components/theme-context.ts`, and `src/components/theme-provider.tsx`. Remove the inline theme bootstrap from `index.html` and select or simplify one palette in `src/styles/tokens.css` (including removing unused dark-theme tokens and selectors).
-- To remove router devtools, remove their import and render from `src/routes/__root.tsx` and uninstall `@tanstack/react-router-devtools`. Keep the TanStack Router Vite plugin, which generates the route tree.
-- Remove unused assets such as `public/icons.svg` when no page references them. Keep `public/_redirects` when the host relies on that file for SPA fallback.
+The component showcase and the current theme tokens are kept for now; both are decided later. `public/icons.svg` is an unused optional sprite, and `public/favicon.svg` is a placeholder.
 
 ## Routes, errors, and not-found pages
 
@@ -202,7 +179,7 @@ Use `Skeleton` to approximate the size of pending content and announce loading
 on its containing region. `Separator` represents a thematic break and can be
 hidden from assistive technology when used decoratively.
 
-The `/components` route demonstrates these pieces and can be removed with its navigation link when a project no longer needs the showcase.
+The `/components` route demonstrates these pieces and can be removed with its navigation link if the app no longer needs the showcase.
 
 ### Dropdown menus
 
@@ -222,7 +199,7 @@ Each item needs a stable `id`, visible text `label`, and either `onSelect` or `h
 
 The component requires browser support for the native Popover API, renders in the top layer to avoid ancestor clipping, and stays within the visible viewport. Opening focuses an enabled item (or the menu when empty); arrow keys, Home/End, and typeahead navigate. Escape, Tab, selection, and outside interaction close it. Nested menus and form selection are intentionally unsupported. The `/components` example includes an action, links, and disabled states.
 
-`src/main.tsx` registers `RouteError` and `RouteNotFound` from `src/components/route-states.tsx`, built on `StatePanel` in `src/components/state-panel.tsx`, as the app-wide error and not-found components. The error screen offers **Try again** to reset the error and **Go home** to return to `/`. An unmatched route shows a 404 screen with **Go home**. Adopters can customize these components in `src/components/route-states.tsx`; add no duplicate route-level handlers unless a page needs different behavior.
+`src/main.tsx` registers `RouteError` and `RouteNotFound` from `src/components/route-states.tsx`, built on `StatePanel` in `src/components/state-panel.tsx`, as the app-wide error and not-found components. The error screen offers **Try again** to reset the error and **Go home** to return to `/`. An unmatched route shows a 404 screen with **Go home**. Customize these components in `src/components/route-states.tsx`; add no duplicate route-level handlers unless a page needs different behavior.
 
 ## Build and local preview
 
@@ -243,7 +220,7 @@ This is a client-rendered SPA. Configure your static host to publish the content
 
 An unknown route can display the app's 404 screen while the server responds with HTTP 200, because the fallback serves `index.html` before the client router determines that the route is unmatched. Rewrite behavior and HTTP status depend on the host; check its documentation and deployed responses if a true HTTP 404 is required.
 
-Add `public/robots.txt`, `public/sitemap.xml`, or a web app manifest only when your project needs them. Customize their contents, URLs, and any manifest link in `index.html` for the deployed site and its base path; the template does not supply project-specific domains or these files.
+Add `public/robots.txt`, `public/sitemap.xml`, or a web app manifest only when your project needs them. Customize their contents, URLs, and any manifest link in `index.html` for the deployed site and its base path; the repository does not supply a domain or these files.
 
 The default Vite base path is `/`, for deployment at the domain root. For a subdirectory deployment, set Vite's `base` and the TanStack Router `basepath` in `src/main.tsx` to the same prefix. Check that the host fallback preserves that prefix and points to the correct `index.html`; the favicon reference uses Vite's `%BASE_URL%` placeholder. Review any asset paths you add for the same prefix behavior.
 
@@ -262,7 +239,7 @@ Local `npm run preview` does not verify the production host's rewrite/fallback b
 
 ## Design guidance
 
-See [`DESIGN.md`](DESIGN.md) for the starter's typography, color, layout, icon, motion, and accessibility conventions.
+See [`DESIGN.md`](DESIGN.md) for the app's typography, color, layout, icon, motion, and accessibility conventions.
 
 ## Modals and busy buttons
 

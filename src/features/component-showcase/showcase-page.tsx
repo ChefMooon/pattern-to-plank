@@ -15,7 +15,7 @@ export function ShowcasePage() {
       <header className="showcase__intro">
         <p className="eyebrow">UI foundations</p>
         <h1>Component showcase</h1>
-        <p className="lead">Native form controls and small composable building blocks, styled with the starter’s shared tokens.</p>
+        <p className="lead">Native form controls and small composable building blocks, styled with the app’s shared tokens.</p>
         <nav aria-label="Component sections" className="showcase__links">
           <a href="#form-controls">Form controls</a><a href="#cards-alerts">Cards and alerts</a><a href="#buttons">Buttons</a><a href="#dropdowns">Dropdown menus</a><a href="#disclosures">Disclosures</a><a href="#modals">Modals</a><a href="#status">Status and loading</a>
         </nav>

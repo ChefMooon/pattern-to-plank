@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 export type Theme = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 
-export const THEME_STORAGE_KEY = 'web-static-template-theme'
+export const THEME_STORAGE_KEY = 'pattern-to-plank-theme'
 
 export const ThemeContext = createContext<{
   theme: Theme

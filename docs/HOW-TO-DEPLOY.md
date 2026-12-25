@@ -1,6 +1,6 @@
 # How to Deploy
 
-This guide records only deployment facts that are present in the template.
+This guide records only deployment facts that are present in this repository.
 Replace `<angle bracket>` placeholders with project-specific values.
 
 ## Build

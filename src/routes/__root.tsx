@@ -6,8 +6,8 @@ import { SiteHeader } from '@/components/site-header'
 export const Route = createRootRoute({
   head: () => ({
     meta: [
-      { title: 'Web Static Template' },
-      { name: 'description', content: 'A fast, accessible starter for static React applications.' },
+      { title: 'Pattern to Plank' },
+      { name: 'description', content: 'A private, account-free web app for hobby woodworkers to design cutting boards. In early development.' },
     ],
   }),
   component: () => (

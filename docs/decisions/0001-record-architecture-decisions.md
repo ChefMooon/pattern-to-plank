@@ -4,7 +4,7 @@
 
 ## Context
 
-The web template evolves across routing, components, styling, testing, build,
+The application evolves across routing, components, styling, testing, build,
 and deployment decisions. Future maintainers need durable records of choices
 that are hard to reverse or likely to be reopened.
 

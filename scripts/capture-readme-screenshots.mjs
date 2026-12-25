@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from '@playwright/test'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const SCREEN = { route: '/', heading: 'A thoughtful starting point for your next site' }
+const SCREEN = { route: '/', heading: 'Pattern to Plank' }
 const server = await createServer({ root, logLevel: 'error', server: { host: '127.0.0.1', hmr: false } })
 let browser
 const images = []
@@ -19,7 +19,7 @@ try {
   for (const theme of ['light', 'dark']) {
     const context = await browser.newContext({ viewport: { width: 620, height: 400 }, colorScheme: theme, reducedMotion: 'reduce' })
     await context.route('**/*', route => { const url = route.request().url(); return url.startsWith(`${origin}/`) || url.startsWith('data:') || url.startsWith('blob:') ? route.continue() : route.abort() })
-    await context.addInitScript(value => localStorage.setItem('web-static-template-theme', value), theme)
+    await context.addInitScript(value => localStorage.setItem('pattern-to-plank-theme', value), theme)
     const page = await context.newPage()
     await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'))
     await page.goto(`${origin}${SCREEN.route}`, { waitUntil: 'domcontentloaded', timeout: 90000 })

@@ -1,8 +1,12 @@
-# Web Static Template Agent Instructions
+# Pattern to Plank Agent Instructions
 
-Before planning or implementing a change, read `VISION.md` and `STRATEGY.md`
-and check the change against their aligns and resist tests. If a change
-conflicts with them, stop and ask the owner.
+Pattern to Plank will be a private, account-free web app for hobby woodworkers
+to design cutting boards, using offcuts first, and get the plan to build them.
+It is in early development.
+
+`VISION.md` and `STRATEGY.md` are not written yet; they will be written with the
+owner. Until then, ask the owner before making a change that sets product
+direction.
 
 ## Project boundaries
 - Keep the application as a client-rendered React SPA built with Vite and
@@ -19,24 +23,25 @@ conflicts with them, stop and ask the owner.
   `src/components/theme-context.ts` and the bootstrap in `index.html`.
 - Publish only static assets from `dist/` and preserve SPA fallback behavior
   for nested routes.
+- Keep the app account-free, with user data on the device.
 - Keep user-facing design conventions in `docs/DESIGN.md` and architecture
   facts in `docs/ARCHITECTURE.md`.
 - Use Conventional Commit wording for commits and update documentation when
   behavior or boundaries change.
 
 ## Validation
-- `npm run capture:readme-screenshots` regenerates the light and dark pair used by the README picture block; run it after a visible UI change.
+- `npm run capture:readme-screenshots` writes a light and dark pair of home page
+  screenshots to `docs/images/`. The README does not show them yet.
 - Use the commands and prerequisites in the README Development section:
   [README.md](README.md).
 - Run focused tests for changed behavior, then the relevant full checks before
   handing off or deploying.
 
 ## Documentation
-- [VISION.md](VISION.md): read before planning to understand the template's purpose and boundaries.
-- [STRATEGY.md](STRATEGY.md): read before planning to understand current focus and change triggers.
-- [README.md](README.md): use for setup, commands, deployment handoff, and template behavior.
+- `VISION.md` and `STRATEGY.md`: not written yet.
+- [README.md](README.md): use for setup, commands, and deployment handoff.
 - [Architecture](docs/ARCHITECTURE.md): read when changing routes, components, build, or deploy behavior.
 - [Design guide](docs/DESIGN.md): read when changing visual direction, layout, components, or accessibility.
 - [Deployment guide](docs/HOW-TO-DEPLOY.md): read before configuring or executing a deployment.
-- [CHANGELOG.md](CHANGELOG.md): update for notable template changes and follow its format.
+- [CHANGELOG.md](CHANGELOG.md): update for notable changes and follow its format.
 - [Architecture decisions](docs/decisions/): read for accepted system decisions and add an ADR when warranted.

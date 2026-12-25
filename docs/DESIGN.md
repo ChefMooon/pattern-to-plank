@@ -1,6 +1,6 @@
 # Design foundations
 
-This document describes the visual defaults in the starter. Treat them as a coherent starting point and adapt them to the product's audience and content.
+This document describes the current visual defaults in Pattern to Plank. The app's theme design is not decided yet; follow these defaults until it is.
 
 ## Typography
 

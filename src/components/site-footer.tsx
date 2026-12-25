@@ -1,7 +1,7 @@
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <p>Built with Web Static Template.</p>
+      <p>Pattern to Plank is in early development.</p>
     </footer>
   )
 }

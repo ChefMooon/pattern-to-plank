@@ -4,15 +4,15 @@ import { ButtonLink } from '@/components/ui/button-link'
 export const Route = createFileRoute('/')({
   head: () => ({
     meta: [
-      { title: 'Home | Web Static Template' },
-      { name: 'description', content: 'Start building your next accessible static web application.' },
+      { title: 'Home | Pattern to Plank' },
+      { name: 'description', content: 'A private, account-free web app for hobby woodworkers to design cutting boards. In early development.' },
     ],
   }),
   component: () => (
     <div className="page-copy">
-      <h1>A thoughtful starting point for your next site</h1>
-      <p className="lead">Build accessible, responsive static web apps with React, TanStack Router, and vanilla CSS.</p>
-      <div><ButtonLink to="/about">Explore the template</ButtonLink></div>
+      <h1>Pattern to Plank</h1>
+      <p className="lead">A web app for hobby woodworkers to design cutting boards and plan how to build them. It is in early development, and the design tools are not available yet.</p>
+      <div><ButtonLink to="/about">About this app</ButtonLink></div>
     </div>
   ),
 })

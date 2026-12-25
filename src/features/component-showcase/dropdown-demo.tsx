@@ -11,7 +11,7 @@ export function DropdownDemo() {
         <DropdownMenu label="Example actions" items={[
           { id: 'duplicate', label: 'Duplicate example', icon: <CopyIcon size={18} />, onSelect: () => setCopies((count) => count + 1) },
           { id: 'archive', label: 'Archive (unavailable)', disabled: true, onSelect: () => {} },
-          { id: 'about', label: 'About this starter', icon: <InfoIcon size={18} />, href: '/about' },
+          { id: 'about', label: 'About this app', icon: <InfoIcon size={18} />, href: '/about' },
           { id: 'controls', label: 'View form controls', href: '#form-controls' },
         ]} />
         <DropdownMenu label="Unavailable menu" disabled items={[]} />
