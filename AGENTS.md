@@ -4,9 +4,10 @@ Pattern to Plank will be a private, account-free web app for hobby woodworkers
 to design cutting boards, using offcuts first, and get the plan to build them.
 It is in early development.
 
-`VISION.md` and `STRATEGY.md` are not written yet; they will be written with the
-owner. Until then, ask the owner before making a change that sets product
-direction.
+Before planning or implementing a change, read `VISION.md` and `STRATEGY.md`
+and check the change against the vision's aligns and resist tests. If a change
+conflicts with them, stop and ask the owner. When this file changes, keep it
+consistent with `VISION.md`.
 
 ## Project boundaries
 - Keep the application as a client-rendered React SPA built with Vite and
@@ -38,7 +39,8 @@ direction.
   handing off or deploying.
 
 ## Documentation
-- `VISION.md` and `STRATEGY.md`: not written yet.
+- [VISION.md](VISION.md): read before planning to understand what the app is and refuses.
+- [STRATEGY.md](STRATEGY.md): read before planning to understand current focus and change triggers.
 - [README.md](README.md): use for setup, commands, and deployment handoff.
 - [Architecture](docs/ARCHITECTURE.md): read when changing routes, components, build, or deploy behavior.
 - [Design guide](docs/DESIGN.md): read when changing visual direction, layout, components, or accessibility.

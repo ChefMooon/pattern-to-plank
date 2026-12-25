@@ -47,13 +47,14 @@ TanStack Router watches `src/routes/` and generates `src/routeTree.gen.ts`; edit
 
 - Branch and commit with Conventional Commits.
 - Run the development checks above before opening a change.
-- `VISION.md` and `STRATEGY.md` are not written yet; until they are, ask the owner about changes that set product direction.
+- Check the change against [VISION.md](VISION.md) and [STRATEGY.md](STRATEGY.md) (aligns and resist tests).
 - Update `CHANGELOG.md`, `docs/ARCHITECTURE.md`, and add an ADR in `docs/decisions/` when warranted.
 - Update `docs/DESIGN.md` when user-interface behavior or visual conventions change.
 
 ## Documentation index
 
-- Vision and strategy: not written yet.
+- [Vision](VISION.md): what the app is and refuses.
+- [Strategy](STRATEGY.md): what is wanted now.
 - [Architecture](docs/ARCHITECTURE.md): implemented routes, components, build, tests, and deployment shape.
 - [Design](docs/DESIGN.md): typography, color, layout, components, icons, and accessibility conventions.
 - [Deployment](docs/HOW-TO-DEPLOY.md): static hosting, environment variables, verification, rollback, and monitoring.

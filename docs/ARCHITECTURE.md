@@ -93,7 +93,7 @@ Environment variables are not currently declared by the repository.
 - The default Vite base path is `/`; subdirectory deployments require matching
   Vite and TanStack base prefixes.
 
-Product vision and strategy are not written yet.
+Product direction lives in [`VISION.md`](../VISION.md) and [`STRATEGY.md`](../STRATEGY.md).
 
 ## 6. External dependencies
 
@@ -133,9 +133,8 @@ numbered ADRs.
 
 ## 9. Known gaps
 
-The app has no written vision or strategy, application data model, board
-editor, or chosen deployment target yet. `VISION.md` and `STRATEGY.md` will be
-written with the owner.
+The app has no application data model, board editor, or chosen deployment
+target yet.
 
 Monitoring, rollback automation, hosting ownership, custom environment
 variables, and project domains are not established by the repository.
