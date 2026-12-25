@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { centre, fitsWidth, scrollY, settled, swipe } from './touch'
 
 const STORAGE_KEY = 'pattern-to-plank-designs-v1'
 const PREP = 'Walnut & Maple Prep Board'
@@ -24,17 +25,10 @@ async function startExample(page: Page, name: string) {
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
 }
 
-const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
-
-async function centre(locator: Locator) {
-  const box = (await locator.boundingBox())!
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}
-
-/** Screen pixels for a length along the board drawing, whose width is the 18" finished length. */
+/** Screen pixels for a width of strip, on a board that is 12 1/2" wide. */
 async function prepPixels(page: Page, inches: number) {
   const box = (await page.getByRole('list', { name: 'Board strips' }).boundingBox())!
-  return (box.width / 18) * inches
+  return (box.height / 12.5) * inches
 }
 
 test('first open offers the starter picker, and the picked board persists across a reload', async ({ page }) => {
@@ -357,45 +351,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
 test.describe('touch', () => {
   test.use({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true })
 
-  type Point = { x: number; y: number }
-
-  /** Real touch input through the browser, so touch-action and scrolling apply as on a device. */
-  async function swipe(page: Page, from: Point, to: Point) {
-    const session = await page.context().newCDPSession(page)
-    const steps = 12
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
-    for (let step = 1; step <= steps; step++) {
-      const at = { x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps }
-      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] })
-      // Paced by frames, as a finger is; moves sent all at once read as a fling.
-      await painted(page)
-    }
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await session.detach()
-  }
-
-  const scrollY = (page: Page) => page.evaluate(() => window.scrollY)
-  /** Waits until a scroll has been painted, so touches land on what is on screen. */
-  const painted = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-
   test('dragging the handles edits the board without scrolling the page', async ({ page }) => {
     await startExample(page, PREP)
     await strips(page).first().scrollIntoViewIfNeeded()
-    await painted(page)
+    await settled(page)
     const start = await scrollY(page)
 
     const grip = await centre(strips(page).nth(0).locator('.strip__grip'))
     const third = (await strips(page).nth(2).boundingBox())!
     // Well inside the lower half of the third strip, which drops below it.
-    await swipe(page, grip, { x: grip.x, y: third.y + third.height * 0.8 })
+    await swipe(page, grip, { x: grip.x, y: third.y + third.height * 0.8 }, async () => expect(await scrollY(page)).toBe(start))
     await expect(stripNames(page)).toHaveText(['Hard Maple', 'American Cherry', 'Black Walnut', ...PREP_ORDER.slice(3)])
-    expect(await scrollY(page)).toBe(start)
     await undoButton(page).tap()
     await expect(stripNames(page)).toHaveText(PREP_ORDER)
 
     await stripButton(page, 1).tap()
     await strips(page).nth(1).scrollIntoViewIfNeeded()
-    await painted(page)
+    await settled(page)
     const beforeResize = await scrollY(page)
     const handle = await centre(strips(page).nth(1).locator('.strip__resize'))
     await swipe(page, handle, { x: handle.x, y: handle.y + await prepPixels(page, 0.27) })
