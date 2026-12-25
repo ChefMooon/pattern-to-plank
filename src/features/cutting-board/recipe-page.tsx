@@ -215,8 +215,8 @@ export function RecipePage() {
   const recipe = useMemo(() => (unit === design.unit ? storeRecipe : generateBoardRecipe({ ...design, unit })), [design, unit, storeRecipe])
 
   function setUnit(value: UnitSystem, message: string) {
-    if (saved) updateDesign({ ...design, unit: value })
-    else setLocalUnit(value)
+    if (saved) return updateDesign({ ...design, unit: value }, message)
+    setLocalUnit(value)
     announce(message)
   }
 

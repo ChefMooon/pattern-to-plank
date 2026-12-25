@@ -1,6 +1,6 @@
 // The scaled board drawing: rulers, the strip list and the pointer drags.
 import { ArrowsVertical, DotsSixVertical, Plus, Warning } from '@phosphor-icons/react'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { finishedWidthUm } from '@/domain/cutting-board/geometry'
 import type { UnitSystem } from '@/domain/cutting-board/types'
@@ -60,10 +60,11 @@ export type BoardCanvasProps = {
 }
 
 export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToken, onSelect, onFocusStrip, onMove, onStep, onDelete, onAdd }: BoardCanvasProps) {
-  const { design: committed, previewDesign: design, previewChange, commitPreview, cancelPreview, announce, holdSync, releaseSync } = useBoardStore()
+  const { design: committed, previewDesign: design, previewChange, commitPreview, cancelPreview, holdSync, releaseSync } = useBoardStore()
   const { strips, unit, finishedLengthUm } = design
   const widthUm = finishedWidthUm(design)
 
+  const instructionsId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const boardRef = useRef<HTMLOListElement>(null)
   const dragRef = useRef<Drag | null>(null)
@@ -171,10 +172,8 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
     const index = strips.findIndex((item) => item.id === current.stripId)
 
     if (current.kind === 'resize') {
-      commitPreview()
-      if (current.widthUm !== null && current.widthUm !== current.startWidthUm) {
-        announce(`Strip ${index + 1} width is now ${formatMeasurement(current.widthUm, unit)}.`)
-      }
+      const resized = current.widthUm !== null && current.widthUm !== current.startWidthUm
+      commitPreview(resized ? `Strip ${index + 1} width is now ${formatMeasurement(current.widthUm!, unit)}.` : '')
     } else if (current.dropIndex !== null) {
       // Gaps below the strip shift up by one once it is lifted out.
       const toIndex = current.dropIndex > index ? current.dropIndex - 1 : current.dropIndex
@@ -229,7 +228,8 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
     <div ref={rootRef} className="drawing" style={{ '--cap-ratio': capRatio } as CSSProperties}>
       <Ruler axis="length" totalUm={finishedLengthUm} unit={unit} />
       <Ruler axis="width" totalUm={widthUm} unit={unit} />
-      <ol ref={boardRef} className="board" aria-label="Board strips" style={{ aspectRatio: `${finishedLengthUm} / ${widthUm}` }} onKeyDown={onKeyDown}>
+      <p id={instructionsId} className="visually-hidden">Use Up and Down arrows to select strips, Alt with arrows to reorder, plus or minus to resize, and Delete to remove.</p>
+      <ol ref={boardRef} className="board" aria-label="Board strips" aria-describedby={instructionsId} style={{ aspectRatio: `${finishedLengthUm} / ${widthUm}` }} onKeyDown={onKeyDown}>
         {strips.map((strip, index) => {
           const species = SPECIES.find((item) => item.id === strip.speciesId)
           const selected = strip.id === selectedId

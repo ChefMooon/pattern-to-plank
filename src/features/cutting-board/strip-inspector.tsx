@@ -16,7 +16,7 @@ import { useBoardStore } from './board-store'
 type Parsed = { ok: true; value: number | null } | { ok: false; error: string }
 
 /**
- * A field that saves on blur or Enter. Text that was not changed is never parsed back, so a rounded
+ * A field that saves on blur or Enter, and goes back to the stored value on Escape. Text that was not changed is never parsed back, so a rounded
  * display value cannot replace the stored one.
  */
 function CommitField({ label, shown, source, parse, onCommit, error, helpText, inputMode }: {
@@ -52,6 +52,10 @@ function CommitField({ label, shown, source, parse, onCommit, error, helpText, i
         onBlur={commit}
         onKeyDown={(event: KeyboardEvent) => {
           if (event.key === 'Enter') commit()
+          if (event.key === 'Escape' && current) {
+            event.preventDefault()
+            setDraft(null)
+          }
         }}
       />
     </Field>
@@ -107,7 +111,7 @@ export type StripInspectorProps = {
 }
 
 export function StripInspector({ strip, onSpecies, onWidth, onStep, onMove, onDuplicate, onDelete }: StripInspectorProps) {
-  const { previewDesign: design, recipe, updateDesign, announce } = useBoardStore()
+  const { previewDesign: design, recipe, updateDesign } = useBoardStore()
   const { unit, strips, allowances } = design
   const index = strip ? strips.findIndex((item) => item.id === strip.id) : -1
   const stripErrors = strip ? recipe.errors.filter((issue) => issue.stripIds?.includes(strip.id)) : []
@@ -117,8 +121,7 @@ export function StripInspector({ strip, onSpecies, onWidth, onStep, onMove, onDu
     recipe.errors.find((issue) => issue.speciesId === speciesId && codes.includes(issue.code))?.message
 
   function setBoard(change: Partial<typeof design>, message: string) {
-    updateDesign({ ...design, ...change })
-    announce(message)
+    updateDesign({ ...design, ...change }, message)
   }
 
   function setStock(speciesId: SpeciesId, change: Partial<SpeciesStock>) {
@@ -168,7 +171,7 @@ export function StripInspector({ strip, onSpecies, onWidth, onStep, onMove, onDu
         </div>
         <p className="inspector__readout">
           <span>Finished width</span>
-          <output className="mono">{formatMeasurement(finishedWidthUm(design), unit)}</output>
+          <span className="mono">{formatMeasurement(finishedWidthUm(design), unit)}</span>
         </p>
       </section>
 
@@ -189,6 +192,7 @@ export function StripInspector({ strip, onSpecies, onWidth, onStep, onMove, onDu
       </Disclosure>
 
       <Disclosure summary="Lumber stock">
+        {strips.length === 0 && <p className="text-muted">Add a strip to configure lumber stock.</p>}
         <div className="inspector__stock">
           {usedSpeciesIds(design).map((speciesId) => {
             const stock = stockFor(design, speciesId)

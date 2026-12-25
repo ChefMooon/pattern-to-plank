@@ -194,6 +194,17 @@ describe('saved designs', () => {
     expect(heading()).toBe('Walnut & Maple Prep Board')
   })
 
+  it('changes the status text when the same action repeats, so it is read out again', async () => {
+    seed(prep())
+    const { user } = await openDesigns()
+    const status = within(dialog()).getByRole('status')
+    await user.click(rowButton('Walnut & Maple Prep Board', 'Duplicate'))
+    const first = status.textContent
+    await user.click(rowButton('Walnut & Maple Prep Board', 'Duplicate'))
+    expect(status).toHaveTextContent('Duplicated Walnut & Maple Prep Board.')
+    expect(status.textContent).not.toBe(first)
+  })
+
   it('deletes only after confirmation', async () => {
     const before = seed(prep(), serving())
     const { user } = await openDesigns()

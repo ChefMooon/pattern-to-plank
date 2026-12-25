@@ -107,7 +107,7 @@ function RecoveryNotice({ onStart }: {
 }
 
 export function BoardEditorPage() {
-  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, deletedElsewhere, updateDesign, undo, redo, announce } = useBoardStore()
+  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, deletedElsewhere, updateDesign, undo, redo } = useBoardStore()
   const { strips, unit, grain } = design
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -149,8 +149,7 @@ export function BoardEditorPage() {
   }, [undo, redo])
 
   function setStrips(next: BoardStrip[], message: string) {
-    updateDesign({ ...design, strips: next })
-    announce(message)
+    updateDesign({ ...design, strips: next }, message)
   }
 
   const indexOf = (stripId: string) => strips.findIndex((strip) => strip.id === stripId)
@@ -227,10 +226,7 @@ export function BoardEditorPage() {
               key={value}
               variant={grain === value ? 'default' : 'outline'}
               aria-pressed={grain === value}
-              onClick={() => {
-                updateDesign({ ...design, grain: value })
-                announce(`Grain set to ${label.toLowerCase()}.`)
-              }}
+              onClick={() => updateDesign({ ...design, grain: value }, `Grain set to ${label.toLowerCase()}.`)}
             >
               {label}
             </Button>
@@ -243,10 +239,7 @@ export function BoardEditorPage() {
               className="mono"
               variant={unit === value ? 'default' : 'outline'}
               aria-pressed={unit === value}
-              onClick={() => {
-                updateDesign({ ...design, unit: value })
-                announce(message)
-              }}
+              onClick={() => updateDesign({ ...design, unit: value }, message)}
             >
               {value}
             </Button>

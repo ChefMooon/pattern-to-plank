@@ -11,7 +11,7 @@ const strips = (page: Page) => page.getByRole('list', { name: 'Board strips' }).
 const stripButton = (page: Page, index: number) => strips(page).nth(index).getByRole('button')
 const stripNames = (page: Page) => page.locator('.strip__name')
 const stripWidths = (page: Page) => page.locator('.strip__width')
-const boardWidth = (page: Page) => page.locator('.inspector__readout output')
+const boardWidth = (page: Page) => page.locator('.inspector__readout .mono')
 const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' })
 const widthField = (page: Page) => inspector(page).getByLabel('Width', { exact: true })
 const undoButton = (page: Page) => page.getByRole('button', { name: 'Undo' })

@@ -195,6 +195,72 @@ describe('strip editing', () => {
   })
 })
 
+describe('announcements and hints', () => {
+  const said = () => screen.getByRole('status').textContent
+
+  it('changes the live region text when the same action repeats', async () => {
+    const { user } = open()
+    await user.click(button('Mirror'))
+    expect(said()).toBe('Mirrored the strip order.')
+    await user.click(button('Mirror'))
+    expect(said()).toMatch(/^Mirrored the strip order\.\u200B$/)
+    await user.click(button('Mirror'))
+    expect(said()).toBe('Mirrored the strip order.')
+
+    await user.click(button('Undo'))
+    const first = said()
+    await user.click(button('Undo'))
+    expect(first).toMatch(/^Undid the last change\./)
+    expect(said()).toMatch(/^Undid the last change\./)
+    expect(said()).not.toBe(first)
+  })
+
+  it('says in the live region when an edit makes the board unbuildable or buildable again', async () => {
+    const { user } = open()
+    await type(user, widthField(), '2')
+    expect(said()).toBe('Strip 1 width is now 2". Board cannot be built yet.')
+    // The warning itself has no live role, so nothing is read out twice.
+    const alert = screen.getByText('Board cannot be built yet').closest('.alert')!
+    expect(alert).not.toHaveAttribute('role')
+    expect(alert).not.toHaveAttribute('aria-live')
+
+    await user.click(button('+ 1/8"'))
+    expect(said()).toBe('Strip 1 width is now 2\u00A01/8".')
+    await user.click(button('Face grain'))
+    expect(said()).toBe('Grain set to face grain. Board is buildable again.')
+    await user.click(button('Undo'))
+    expect(said()).toBe('Undid the last change. Board cannot be built yet.')
+  })
+
+  it('describes the board keys on the strip list', () => {
+    open()
+    expect(list()).toHaveAccessibleDescription(/Up and Down arrows to select.*Alt with arrows to reorder.*plus or minus to resize.*Delete to remove/)
+  })
+
+  it('goes back to the stored size on Escape', async () => {
+    const { user } = open()
+    await type(user, widthField(), 'wide')
+    expect(widthField()).toHaveAttribute('aria-invalid', 'true')
+    await user.type(widthField(), '{Escape}')
+    expect(widthField()).toHaveValue('1 1/2"')
+    expect(widthField()).not.toHaveAttribute('aria-invalid')
+
+    await user.clear(widthField())
+    await user.type(widthField(), '3{Escape}')
+    await user.tab()
+    expect(widthField()).toHaveValue('1 1/2"')
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(seeded)
+  })
+
+  it('explains an empty Lumber stock panel', async () => {
+    const { user } = open()
+    stripButtons()[0]!.focus()
+    await user.keyboard('{Delete>9/}')
+    await user.click(screen.getByText('Lumber stock'))
+    expect(screen.getByText('Add a strip to configure lumber stock.')).toBeInTheDocument()
+  })
+})
+
 describe('toolbar', () => {
   const title = () => screen.getByRole('heading', { level: 1 }).parentElement!
 
@@ -334,7 +400,8 @@ describe('pointer drags', () => {
 
     fireEvent.pointerUp(resizeHandle(), { ...pointer, clientY: 103 })
     expect(widths()[0]).toBe(44_450)
-    expect(screen.getByText('Strip 1 width is now 1\u00A03/4".', { normalizer: (text) => text })).toBeInTheDocument()
+    // Too wide for 1 3/4" edge-grain stock once jointed.
+    expect(screen.getByRole('status').textContent).toBe('Strip 1 width is now 1\u00A03/4". Board cannot be built yet.')
 
     await user.keyboard('{Control>}z{/Control}')
     expect(widths()[0]).toBe(WALNUT_UM)

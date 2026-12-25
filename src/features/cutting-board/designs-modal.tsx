@@ -8,7 +8,7 @@ import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
 import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
-import { useBoardStore } from './board-store'
+import { repeatable, useBoardStore } from './board-store'
 import { boardSize, GRAIN_LABEL, StarterPicker } from './starter-picker'
 
 /** Hands text to the browser as a file download. */
@@ -182,7 +182,7 @@ function DesignRow({ design, isOpen, onOpen, onStatus, onDeleted }: {
 export function DesignsModal({ onClose }: { onClose: () => void }) {
   const { design: current, savedDesigns, recovery, saveError, switchDesign, importDesign } = useBoardStore()
   const [status, setStatus] = useState({ message: '', saves: false })
-  const showStatus = (message: string, saves = true) => setStatus({ message, saves })
+  const showStatus = (message: string, saves = true) => setStatus((last) => ({ message: repeatable(last.message, message), saves }))
   const [picking, setPicking] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)

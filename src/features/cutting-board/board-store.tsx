@@ -1,5 +1,5 @@
 // The open design, its undo history and the saved designs on this device.
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createBlankDesign, EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
 import { cancelPreview, commitPreview, createHistory, pushSnapshot, redo, replacePresent, undo, type History } from '@/domain/cutting-board/history'
 import { generateBoardRecipe } from '@/domain/cutting-board/recipe'
@@ -69,6 +69,34 @@ function upsert(library: DesignLibrary, design: Design): DesignLibrary {
 }
 
 const committedDesign = ({ present, origin }: History<Design>) => origin ?? present
+
+const recipes = new WeakMap<Design, ReturnType<typeof generateBoardRecipe>>()
+
+/** Designs are never changed in place, so each one needs its recipe worked out only once. */
+function recipeFor(design: Design) {
+  const recipe = recipes.get(design) ?? generateBoardRecipe(design)
+  recipes.set(design, recipe)
+  return recipe
+}
+
+/**
+ * Text for a live region. A region is only read out when its text changes, so a message that repeats
+ * the last one differs from it by an invisible character.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export const repeatable = (previous: string, message: string) => (message && message === previous ? `${message}\u200B` : message)
+
+/** `after` with a message for the live region, which also says when an edit makes the board buildable or not. */
+function say(before: BoardState, after: BoardState, message: string): BoardState {
+  const was = committedDesign(before.history)
+  const now = committedDesign(after.history)
+  let text = message
+  if (was !== now && was.id === now.id) {
+    const { buildable } = recipeFor(now)
+    if (buildable !== recipeFor(was).buildable) text = `${message} ${buildable ? 'Board is buildable again.' : 'Board cannot be built yet.'}`.trim()
+  }
+  return { ...after, announcement: repeatable(before.announcement, text) }
+}
 
 /** Applies a history change, and puts the design in the library when its committed state changed. */
 function withHistory(state: BoardState, history: History<Design>): BoardState {
@@ -182,7 +210,7 @@ function createBoardStore(storage: Storage) {
         const { id } = committedDesign(next.history)
         next = { ...next, saveError: null, deletedElsewhere: next.deletedElsewhere && !next.library.designs.some((design) => design.id === id) }
       } else {
-        next = { ...next, saveError: result.error, announcement: result.error }
+        next = { ...next, saveError: result.error }
       }
     }
     state = next
@@ -195,27 +223,36 @@ function createBoardStore(storage: Storage) {
   const find = (id: string) => (state.history.present.id === id ? committedDesign(state.history) : state.library.designs.find((design) => design.id === id))
 
   const create = (design: Design) =>
-    apply((current) => ({ ...open(current, design, upsert(current.library, design)), announcement: `Created ${design.name}.` }))
+    apply((current) => say(current, open(current, design, upsert(current.library, design)), `Created ${design.name}.`))
 
   /** A stale edit for a design that is no longer open is ignored. */
-  const edit = (next: Design, change: typeof pushSnapshot<Design>) =>
-    apply((current) => (next.id === current.history.present.id ? withHistory(current, change(current.history, next)) : current))
+  const edit = (next: Design, change: typeof pushSnapshot<Design>, message = '') =>
+    apply((current) => {
+      if (next.id !== current.history.present.id) return current
+      const edited = withHistory(current, change(current.history, next))
+      return message ? say(current, edited, message) : edited
+    })
 
   const step = (change: typeof undo<Design>, message: string) =>
     apply((current) => {
       const next = withHistory(current, change(current.history))
-      return next === current ? current : { ...next, announcement: message }
+      return next === current ? current : say(current, next, message)
     })
 
   const actions = {
-    updateDesign: (next: Design) => edit(next, pushSnapshot),
+    /** `message` is read out by screen readers. */
+    updateDesign: (next: Design, message?: string) => edit(next, pushSnapshot, message),
     /** Live drag preview. Nothing is saved until commitPreview. */
     previewChange: (next: Design) => edit(next, replacePresent),
-    commitPreview: () => apply((current) => withHistory(current, commitPreview(current.history))),
+    commitPreview: (message = '') =>
+      apply((current) => {
+        const next = withHistory(current, commitPreview(current.history))
+        return message ? say(current, next, message) : next
+      }),
     cancelPreview: () => apply((current) => withHistory(current, cancelPreview(current.history))),
     undo: () => step(undo, 'Undid the last change.'),
     redo: () => step(redo, 'Redid the change.'),
-    announce: (announcement: string) => apply((current) => ({ ...current, announcement })),
+    announce: (message: string) => apply((current) => say(current, current, message)),
     refresh,
     holdSync() {
       held = true
@@ -232,7 +269,7 @@ function createBoardStore(storage: Storage) {
       refresh()
       const design = state.library.designs.find((existing) => existing.id === id)
       if (!design || id === state.history.present.id) return
-      apply((current) => ({ ...open(current, design), announcement: `Opened ${design.name}.` }))
+      apply((current) => say(current, open(current, design), `Opened ${design.name}.`))
     },
 
     renameDesign(id: string, name: string) {
@@ -248,7 +285,7 @@ function createBoardStore(storage: Storage) {
         const next = id === current.history.present.id
           ? withHistory(current, pushSnapshot(current.history, renamed))
           : { ...current, library: { ...current.library, designs } }
-        return { ...next, announcement: `Renamed to ${trimmed}.` }
+        return say(current, next, `Renamed to ${trimmed}.`)
       })
     },
 
@@ -257,7 +294,7 @@ function createBoardStore(storage: Storage) {
       const design = find(id)
       if (!design) return
       const copy = { ...structuredClone(design), id: createId(), name: `${design.name} (copy)`, updatedAt: new Date().toISOString() }
-      apply((current) => ({ ...add(current, copy, { ...current.library, designs: [...current.library.designs, copy] }), announcement: `Duplicated ${design.name}.` }))
+      apply((current) => say(current, add(current, copy, { ...current.library, designs: [...current.library.designs, copy] }), `Duplicated ${design.name}.`))
     },
 
     deleteDesign(id: string) {
@@ -267,7 +304,7 @@ function createBoardStore(storage: Storage) {
       apply((current) => {
         const library = { ...current.library, designs: current.library.designs.filter((existing) => existing.id !== id) }
         const next = id === current.history.present.id ? open(current, library.designs[0] ?? defaultDesign(), library) : { ...current, library }
-        return { ...next, announcement: `Deleted ${design.name}.` }
+        return say(current, next, `Deleted ${design.name}.`)
       })
     },
 
@@ -276,21 +313,21 @@ function createBoardStore(storage: Storage) {
       refresh()
       const design = find(id)
       if (!design) return null
-      apply((current) => ({ ...current, announcement: `Exported ${design.name}.` }))
+      apply((current) => say(current, current, `Exported ${design.name}.`))
       return serializeDesignExport(design)
     },
 
     importDesign(jsonText: string): ImportResult {
       const parsed = parseDesignImport(jsonText)
       if (!parsed.ok) {
-        apply((current) => ({ ...current, announcement: parsed.error }))
+        apply((current) => say(current, current, parsed.error))
         return parsed
       }
       let imported = parsed.design
       apply((current) => {
         const merged = mergeImportedDesign(current.library, parsed.design)
         imported = merged.design
-        return { ...add(current, merged.design, merged.library), announcement: `Imported ${merged.design.name}.` }
+        return say(current, add(current, merged.design, merged.library), `Imported ${merged.design.name}.`)
       })
       return { ok: true, design: imported }
     },
@@ -363,7 +400,7 @@ export function BoardStoreProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage)
   }, [store])
   const previewDesign = history.present
-  const recipe = useMemo(() => generateBoardRecipe(previewDesign), [previewDesign])
+  const recipe = recipeFor(previewDesign)
 
   return (
     <BoardStoreContext.Provider
