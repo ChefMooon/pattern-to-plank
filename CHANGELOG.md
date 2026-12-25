@@ -15,6 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Three example boards and a blank start, with several designs saved on the device that can be renamed, duplicated, deleted, exported and imported as JSON.
 - Open tabs share saved designs, so saving in one tab keeps the designs added or changed in another.
 - Saved data that is damaged or made by a newer version is left untouched, with a backup download and a confirmed reset.
+- An Updates page with the changelog, read from `CHANGELOG.md`, and posts written as local Markdown files, each with its own page. Draft posts are left out of production builds.
 
 ### Changed
 

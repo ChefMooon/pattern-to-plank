@@ -15,8 +15,9 @@ There is no application server or server-side rendering runtime. Browser routing
 is composed in `src/routes/`, with `src/main.tsx` creating the router and
 installing shared providers and route-level error and not-found components.
 
-There are four routes: `/` (the board designer), `/recipe` (the build recipe and
-its print layout), `/about` and `/components`.
+There are six routes: `/` (the board designer), `/recipe` (the build recipe and
+its print layout), `/updates` (the changelog and post list), `/updates/$slug` (one
+post), `/about` and `/components`.
 
 The code for boards is split in two. `src/domain/` is plain TypeScript with no
 React: `src/domain/shared/` holds units, species, allowances, ids and versioned
@@ -42,6 +43,10 @@ modules. Vite applies the React plugin and an `@` alias to `src/`.
 | `src/features/cutting-board/` | Designer, Recipe page, Saved Designs dialog, starter picker, stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
 | `src/domain/shared/` | Units and exact fit arithmetic, species catalog, allowances, ids and versioned storage | React or cutting-board UI |
 | `src/domain/cutting-board/` | Board types, geometry, validation, `cutlist-core` adapter, recipe, example boards and undo history | React or browser storage access |
+| `content/posts/` | One Markdown file per post | Code, or formats outside the supported Markdown subset |
+| `vite-plugins/` | Build-time content loading, validation and draft exclusion for `virtual:updates-content` | Browser or React code |
+| `src/domain/updates/` | Changelog, post and Markdown parsing, content types and lookup | React or Node APIs |
+| `src/features/updates/` | Updates page, post page, Markdown renderer and feature CSS | Parsing or `dangerouslySetInnerHTML` |
 | `src/features/component-showcase/` | Demonstrations of the shared UI primitives and their showcase styles | Required application-only behavior |
 | `src/lib/` | Shared non-UI helpers | Route-specific presentation |
 | `src/styles/` | Shared design tokens, base rules, layout, and UI component styles | Feature-specific presentation or utility syntax |
@@ -74,6 +79,12 @@ TanStack Router maps file routes to generated route definitions. Internal
 navigation uses TanStack `Link`; route modules supply head metadata. The
 root route composes the shared shell and supplies metadata defaults.
 `SiteHeader` and `src/components/nav-items.ts` own shared navigation.
+
+At build and dev time, the plugin in `vite-plugins/updates-content.ts` parses the
+root `CHANGELOG.md` and `content/posts/*.md` into the `virtual:updates-content`
+module, and invalid content fails the build. `draft: true` posts are included by
+the development server and left out of production builds. `/updates` and
+`/updates/$slug` render that data, and an unknown slug shows the not-found screen.
 
 The `RouteError` and `RouteNotFound` components in `src/components/route-states.tsx`
 use the shared `StatePanel` in `src/components/state-panel.tsx` and offer
@@ -171,7 +182,8 @@ locally.
 
 GitHub Actions runs typecheck, lint, component tests, build, Microsoft Edge
 browser tests, and browser artifact upload on pushes and pull requests.
-Vitest is configured for `src/**/*.test.{ts,tsx}` under jsdom. Playwright starts
+Vitest is configured for `src/**/*.test.{ts,tsx}` and
+`vite-plugins/**/*.test.ts` under jsdom. Playwright starts
 Vite on `127.0.0.1:4173`, runs Microsoft Edge tests from `e2e/`, and retains
 screenshots and traces under `test-results/` on failures.
 

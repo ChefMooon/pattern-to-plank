@@ -12,6 +12,7 @@ It is in early development: you can design strip cutting boards and print their 
 - **Honest sizes:** saw kerf, jointing, flattening and end trim allowances are shown and editable. A board that does not fit the lumber stock stays drawable and says why.
 - **Recipe** (`/recipe`): strip list, material needed, stock layouts and build steps, printable in black and white. Prices are optional.
 - **Saved on your device:** several named designs with rename, duplicate, delete, and JSON export and import. There is no account and nothing is uploaded.
+- **Updates** (`/updates`): the changelog and longer posts, each post with its own page.
 - Light and dark themes, an About page and a component showcase.
 
 ## Prerequisites
@@ -42,6 +43,14 @@ See [package.json](package.json) for the full list of npm scripts.
 End-to-end tests and screenshot capture use Microsoft Edge; if Edge is not installed, run `npx playwright install msedge` once. Use `npm run preview` to serve the production build locally. Use `npm run test:watch` to watch component tests. `npm run capture:readme-screenshots` writes light and dark home page screenshots to `docs/images/`.
 
 TanStack Router watches `src/routes/` and generates `src/routeTree.gen.ts`; edit route files rather than the generated tree.
+
+## Updates and posts
+
+- **Changelog entry:** edit the root [CHANGELOG.md](CHANGELOG.md); `/updates` reads it at build time.
+- **Post:** create `content/posts/<slug>.md` with `title`, `date` (`YYYY-MM-DD`) and `summary` between `---` lines, then the body. No code change is needed.
+- Add `draft: true` to preview a post in `npm run dev`; production builds leave it out.
+- **Supported Markdown:** `##`/`###`/`####` headings, paragraphs, single-level lists, blockquotes, fenced code blocks, `---`, `**bold**`, `*italic*`, inline `` `code` `` and safe links.
+- Images, tables and nested lists fail validation, which stops the build.
 
 ## Contributing
 
