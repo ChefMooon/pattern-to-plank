@@ -2,17 +2,17 @@
 
 Pattern to Plank will be a private, account-free web app for hobby woodworkers. You design a cutting board by editing it directly, using your offcuts first, and get the plan to build it. It is a static site, and your data stays on your device.
 
-It is in early development: none of the design or planning features work yet.
+It is in early development: you can design strip cutting boards and print their build recipe. Offcut inventory and end grain are not supported yet.
 
 > **AI disclosure:** This software was built with AI assistance under human design and review. Found a problem? Please report it.
 
 ## Features
 
-No cutting board features are available yet. The app currently has:
-
-- Placeholder Home and About pages.
-- A component showcase with shared UI primitives.
-- Light and dark themes.
+- **Designer** (`/`): start from one of three example boards or a blank one, then edit face-grain or edge-grain strips directly. Drag to reorder and resize with a mouse or touch, use the keyboard, or type exact sizes in inches or millimetres. Every edit can be undone.
+- **Honest sizes:** saw kerf, jointing, flattening and end trim allowances are shown and editable. A board that does not fit the lumber stock stays drawable and says why.
+- **Recipe** (`/recipe`): strip list, material needed, stock layouts and build steps, printable in black and white. Prices are optional.
+- **Saved on your device:** several named designs with rename, duplicate, delete, and JSON export and import. There is no account and nothing is uploaded.
+- Light and dark themes, an About page and a component showcase.
 
 ## Prerequisites
 

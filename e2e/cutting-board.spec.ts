@@ -1,0 +1,324 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+const STORAGE_KEY = 'pattern-to-plank-designs-v1'
+const PREP = 'Walnut & Maple Prep Board'
+const SERVING = 'Classic Striped Serving Board'
+/** The prep board's species, top to bottom. */
+const PREP_ORDER = ['Black Walnut', 'Hard Maple', 'American Cherry', 'Hard Maple', 'Black Walnut', 'Hard Maple', 'American Cherry', 'Hard Maple', 'Black Walnut']
+
+const strips = (page: Page) => page.getByRole('list', { name: 'Board strips' }).getByRole('listitem')
+const stripButton = (page: Page, index: number) => strips(page).nth(index).getByRole('button')
+const stripNames = (page: Page) => page.locator('.strip__name')
+const stripWidths = (page: Page) => page.locator('.strip__width')
+const boardWidth = (page: Page) => page.locator('.inspector__readout output')
+const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' })
+const widthField = (page: Page) => inspector(page).getByLabel('Width', { exact: true })
+const undoButton = (page: Page) => page.getByRole('button', { name: 'Undo' })
+
+const saved = (page: Page) => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)
+
+async function startExample(page: Page, name: string) {
+  await page.goto('/')
+  await page.getByRole('button', { name }).click()
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+}
+
+const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+
+async function centre(locator: Locator) {
+  const box = (await locator.boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** Screen pixels for a length along the board drawing, whose width is the 18" finished length. */
+async function prepPixels(page: Page, inches: number) {
+  const box = (await page.getByRole('list', { name: 'Board strips' }).boundingBox())!
+  return (box.width / 18) * inches
+}
+
+test('first open offers the starter picker, and the picked board persists across a reload', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1, name: 'Start a new board' })).toBeVisible()
+  expect(await saved(page)).toBeNull()
+
+  await page.getByRole('button', { name: PREP }).click()
+  await expect(stripNames(page)).toHaveText(PREP_ORDER)
+  await expect(boardWidth(page)).toHaveText('12 1/2"')
+  const library = JSON.parse((await saved(page))!)
+  expect(library.schemaVersion).toBe(1)
+  expect(library.designs.map((design: { name: string }) => design.name)).toEqual([PREP])
+
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: PREP })).toBeVisible()
+  await expect(stripNames(page)).toHaveText(PREP_ORDER)
+  expect(JSON.parse((await saved(page))!)).toEqual(library)
+})
+
+test('a pointer drag resizes a strip, and one undo restores it', async ({ page }) => {
+  await startExample(page, PREP)
+  await stripButton(page, 1).click()
+  await expect(undoButton(page)).toBeDisabled()
+
+  const from = await centre(strips(page).nth(1).locator('.strip__resize'))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, from.y + await prepPixels(page, 0.25), { steps: 12 })
+  // Live, before the pointer is released.
+  await expect(boardWidth(page)).toHaveText('12 3/4"')
+  await page.mouse.up()
+  await expect(stripWidths(page).nth(1)).toHaveText('1 1/2"')
+
+  await page.keyboard.press('Control+z')
+  await expect(stripWidths(page).nth(1)).toHaveText('1 1/4"')
+  await expect(boardWidth(page)).toHaveText('12 1/2"')
+  // The whole drag was one history entry.
+  await expect(undoButton(page)).toBeDisabled()
+})
+
+test('a pointer drag reorders the strips, and one undo restores the order', async ({ page }) => {
+  await startExample(page, PREP)
+
+  const from = await centre(strips(page).nth(0).locator('.strip__grip'))
+  const third = await centre(strips(page).nth(2))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, third.y + 4, { steps: 12 })
+  await page.mouse.up()
+  await expect(stripNames(page)).toHaveText(['Hard Maple', 'American Cherry', 'Black Walnut', ...PREP_ORDER.slice(3)])
+
+  await page.keyboard.press('Control+z')
+  await expect(stripNames(page)).toHaveText(PREP_ORDER)
+  await expect(undoButton(page)).toBeDisabled()
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  for (const viewport of [{ width: 320, height: 480 }, { width: 1440, height: 900 }]) {
+    test(`keyboard and typed editing fits ${viewport.width}x${viewport.height} in ${colorScheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await page.setViewportSize(viewport)
+      await page.goto('/')
+      await expect.poll(() => fitsWidth(page)).toBe(true)
+      // A face-grain board: a 2 1/4" strip cannot be built from 1 1/2" stock in edge grain.
+      await page.getByRole('button', { name: SERVING }).click()
+      await expect(page.locator('html')).toHaveClass(colorScheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/)
+
+      await stripButton(page, 0).focus()
+      await page.keyboard.press('ArrowDown')
+      await expect(stripButton(page, 1)).toBeFocused()
+      await expect(stripButton(page, 1)).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.press('+')
+      await expect(stripWidths(page).nth(1)).toHaveText('1 3/8"')
+      await page.keyboard.press('Alt+ArrowUp')
+      await expect(stripButton(page, 0)).toBeFocused()
+      await expect(stripNames(page).nth(0)).toHaveText('Black Walnut')
+      await expect(stripWidths(page).nth(0)).toHaveText('1 3/8"')
+
+      await widthField(page).fill('2 1/4')
+      await widthField(page).press('Enter')
+      await expect(stripWidths(page).nth(0)).toHaveText('2 1/4"')
+      await expect(boardWidth(page)).toHaveText('11"')
+      await expect(page.locator('.editor__summary')).toContainText('Buildable')
+
+      await page.getByRole('button', { name: 'mm', exact: true }).click()
+      await expect(widthField(page)).toHaveValue('57.2 mm')
+      await expect(boardWidth(page)).toHaveText('279.4 mm')
+      await inspector(page).getByText('Allowances', { exact: true }).click()
+      await inspector(page).getByText('Lumber stock', { exact: true }).click()
+      await expect(inspector(page).getByLabel('Saw kerf')).toBeVisible()
+      await expect.poll(() => fitsWidth(page)).toBe(true)
+
+      await page.getByRole('button', { name: 'in', exact: true }).click()
+      await expect(widthField(page)).toHaveValue('2 1/4"')
+      await expect.poll(() => fitsWidth(page)).toBe(true)
+      // Switching units never changed the stored size: 2 1/4" exactly.
+      expect(JSON.parse((await saved(page))!).designs[0].strips[0].widthUm).toBe(57_150)
+
+      await page.getByRole('link', { name: 'View & print recipe' }).click()
+      await expect(page.getByRole('heading', { name: 'Build steps' })).toBeVisible()
+      await expect.poll(() => fitsWidth(page)).toBe(true)
+    })
+  }
+}
+
+test('stock that is too thin warns in the designer and withholds the build plan', async ({ page }) => {
+  await startExample(page, PREP)
+  await inspector(page).getByText('Lumber stock', { exact: true }).click()
+  const thickness = inspector(page).getByRole('group', { name: 'Black Walnut' }).getByLabel('Stock thickness')
+  await thickness.fill('1')
+  await thickness.press('Enter')
+
+  const message = 'Strip 1 (Black Walnut, 1 1/2" wide) needs 1 9/16" thick stock, but Black Walnut stock is 1" thick.'
+  const banner = page.locator('.editor__bench .alert')
+  await expect(banner).toContainText('Board cannot be built yet')
+  await expect(banner).toContainText(message)
+  await expect(page.getByText('Not buildable', { exact: true })).toBeVisible()
+  await expect(strips(page)).toHaveCount(9)
+
+  await page.goto('/recipe')
+  await expect(page.getByText('Not buildable yet')).toBeVisible()
+  await expect(page.getByRole('main')).toContainText(message)
+  await expect(page.getByRole('link', { name: 'Return to Designer' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Print recipe' })).toBeDisabled()
+  for (const heading of ['Strip list', 'Material needed', 'Stock layouts', 'Build steps']) {
+    await expect(page.getByRole('heading', { name: heading })).toHaveCount(0)
+  }
+  await expect(page.locator('.stock-layout__svg')).toHaveCount(0)
+})
+
+test('saved designs can be copied, renamed, exported, deleted and imported without losing any', async ({ page }) => {
+  await startExample(page, PREP)
+  await page.getByRole('button', { name: 'Designs' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Designs' })
+  const titles = dialog.getByRole('list', { name: 'Saved designs' }).getByRole('heading', { level: 4 })
+  const row = (name: string) => dialog.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 4, name, exact: true }) })
+
+  await row(PREP).getByRole('button', { name: 'Duplicate' }).click()
+  await expect(titles).toHaveText([PREP, `${PREP} (copy)`])
+
+  await row(`${PREP} (copy)`).getByRole('button', { name: 'Rename' }).click()
+  await dialog.getByLabel('Design name').fill('Shop copy')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(titles).toHaveText([PREP, 'Shop copy'])
+
+  const downloading = page.waitForEvent('download')
+  await row('Shop copy').getByRole('button', { name: 'Export JSON' }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('shop-copy.p2p.json')
+  const exported = await readFile(await download.path(), 'utf8')
+  const envelope = JSON.parse(exported)
+  expect(envelope).toMatchObject({ format: 'pattern-to-plank-design', schemaVersion: 1, design: { name: 'Shop copy' } })
+  expect(envelope.design.strips).toHaveLength(9)
+
+  await row('Shop copy').getByRole('button', { name: 'Delete' }).click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(titles).toHaveText([PREP, 'Shop copy'])
+  await row('Shop copy').getByRole('button', { name: 'Delete' }).click()
+  await dialog.getByRole('button', { name: 'Confirm' }).click()
+  await expect(titles).toHaveText([PREP])
+
+  const before = (await saved(page))!
+  const file = dialog.getByLabel('Design file')
+  const importText = (text: string) => file.setInputFiles({ name: 'design.p2p.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+
+  await importText('{"format":')
+  await expect(dialog.getByRole('alert')).toContainText('This file is not valid JSON.')
+  await expect(titles).toHaveText([PREP])
+  expect(await saved(page)).toBe(before)
+
+  await importText(JSON.stringify({ ...envelope, schemaVersion: 2 }))
+  await expect(dialog.getByRole('alert')).toContainText('This file was made by a newer version of Pattern to Plank.')
+  await expect(titles).toHaveText([PREP])
+  expect(await saved(page)).toBe(before)
+
+  await importText(exported)
+  await expect(titles).toHaveText([PREP, 'Shop copy'])
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await expect(titles).toHaveText([PREP, 'Shop copy'])
+})
+
+test('a buildable recipe lists strips, material, layouts and steps, and prints without chrome from dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await startExample(page, PREP)
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Recipe' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: PREP })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Print recipe' })).toBeEnabled()
+
+  const stripRows = page.getByRole('table', { name: 'Strip list' }).locator('tbody tr')
+  await expect(stripRows.locator('td:nth-child(2)')).toHaveText(PREP_ORDER)
+  await expect(stripRows.nth(0).locator('td')).toHaveText(['Black Walnut', '1 1/2"', '1 5/8"', '19"', '1 9/16"'])
+
+  const material = page.getByRole('table', { name: 'Material needed' })
+  await expect(material.locator('tbody th')).toHaveText(['Black Walnut', 'Hard Maple', 'American Cherry'])
+  await expect(material.locator('tbody tr').nth(0).locator('td')).toHaveText(['48" × 6" × 1 3/4"', '1', 'Price not set', '3.50'])
+  await expect(material.locator('tfoot td')).toHaveText(['', '3', 'Price not set', '10.50'])
+
+  const drawings = page.getByRole('img', { name: /board 1 of 1/ })
+  await expect(drawings).toHaveCount(3)
+  for (const [index, [name, count]] of ([['Black Walnut', 3], ['Hard Maple', 4], ['American Cherry', 2]] as const).entries()) {
+    await expect(drawings.nth(index)).toHaveAccessibleName(`${name} board 1 of 1: ${count} strips placed on 48" by 6" stock`)
+    await expect(drawings.nth(index).locator('.stock-layout__part')).toHaveCount(count)
+  }
+
+  await expect(page.getByRole('list', { name: 'Build steps' }).getByRole('heading', { level: 3 })).toHaveText([
+    'Mill stock to thickness',
+    'Crosscut to rough length',
+    'Rip strips',
+    'Dry-fit and alternate grain',
+    'Glue and clamp',
+    'Flatten long-grain faces',
+    'Square the ends',
+    'Finish',
+  ])
+
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' })
+  const chrome = [navigation, page.locator('footer.site-footer'), page.locator('.recipe-toolbar'), page.locator('.skip-link')]
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  await expect(navigation).toBeVisible()
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark' })
+  for (const element of chrome) await expect(element).toBeHidden()
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(page.locator('body')).toHaveCSS('color', 'rgb(0, 0, 0)')
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
+  await expect(drawings).toHaveCount(3)
+  await expect(drawings.first()).toBeVisible()
+  await expect(stripRows.first()).toBeVisible()
+})
+
+test.describe('touch', () => {
+  test.use({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true })
+
+  type Point = { x: number; y: number }
+
+  /** Real touch input through the browser, so touch-action and scrolling apply as on a device. */
+  async function swipe(page: Page, from: Point, to: Point) {
+    const session = await page.context().newCDPSession(page)
+    const steps = 12
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+    for (let step = 1; step <= steps; step++) {
+      const at = { x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps }
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] })
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await session.detach()
+  }
+
+  const scrollY = (page: Page) => page.evaluate(() => window.scrollY)
+
+  test('dragging the handles edits the board without scrolling the page', async ({ page }) => {
+    await startExample(page, PREP)
+    await strips(page).first().scrollIntoViewIfNeeded()
+    const start = await scrollY(page)
+
+    const grip = await centre(strips(page).nth(0).locator('.strip__grip'))
+    const third = await centre(strips(page).nth(2))
+    await swipe(page, grip, { x: grip.x, y: third.y + 3 })
+    await expect(stripNames(page)).toHaveText(['Hard Maple', 'American Cherry', 'Black Walnut', ...PREP_ORDER.slice(3)])
+    expect(await scrollY(page)).toBe(start)
+    await undoButton(page).tap()
+    await expect(stripNames(page)).toHaveText(PREP_ORDER)
+
+    await stripButton(page, 1).tap()
+    await strips(page).nth(1).scrollIntoViewIfNeeded()
+    const beforeResize = await scrollY(page)
+    const handle = await centre(strips(page).nth(1).locator('.strip__resize'))
+    await swipe(page, handle, { x: handle.x, y: handle.y + await prepPixels(page, 0.25) })
+    await expect(stripWidths(page).nth(1)).toHaveText('1 1/2"')
+    expect(await scrollY(page)).toBe(beforeResize)
+  })
+
+  test('swiping up across a strip away from its handles scrolls the page and edits nothing', async ({ page }) => {
+    await startExample(page, PREP)
+    await strips(page).first().scrollIntoViewIfNeeded()
+    const start = await scrollY(page)
+    const from = await centre(strips(page).nth(4).locator('.strip__name'))
+
+    await swipe(page, from, { x: from.x, y: from.y - 200 })
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(start + 50)
+    await expect(stripNames(page)).toHaveText(PREP_ORDER)
+    await expect(undoButton(page)).toBeDisabled()
+  })
+})

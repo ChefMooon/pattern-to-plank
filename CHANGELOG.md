@@ -7,4 +7,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
-- Set up the Pattern to Plank project: a client-rendered React app with placeholder Home and About pages, a component showcase, and light and dark themes.
+- Set up the Pattern to Plank project: a client-rendered React app with an About page, a component showcase, and light and dark themes.
+- Cutting board designer on the home page for face-grain and edge-grain strip boards: drag strips to reorder and resize them with a mouse or touch, edit by keyboard, type exact sizes in inches or millimetres, and undo a drag in one step.
+- Visible, editable saw kerf, jointing, flattening and end trim allowances, and one lumber stock size per species with an optional price.
+- Buildability checks that say why a board cannot be built and withhold its build plan until it is fixed.
+- A printable Recipe page with the strip list, material needed, stock layouts and build steps.
+- Three example boards and a blank start, with several designs saved on the device that can be renamed, duplicated, deleted, exported and imported as JSON.
+- Saved data that is damaged or made by a newer version is left untouched, with a backup download and a confirmed reset.
+
+### Changed
+
+- Adopted the Bench Slate visual design for the light and dark themes. Printed pages are black on white in either theme.

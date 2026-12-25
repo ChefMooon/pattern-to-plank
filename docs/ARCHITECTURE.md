@@ -1,7 +1,8 @@
 # Pattern to Plank Architecture
 
 This document describes the architecture implemented now. Pattern to Plank is in
-early development: the cutting board design features are not built yet.
+early development: it designs face-grain and edge-grain strip cutting boards and
+produces their build recipe.
 
 ## 1. Shape
 
@@ -13,6 +14,17 @@ site is static: `npm run build` outputs deployable files to `dist/`.
 There is no application server or server-side rendering runtime. Browser routing
 is composed in `src/routes/`, with `src/main.tsx` creating the router and
 installing shared providers and route-level error and not-found components.
+
+There are four routes: `/` (the board designer), `/recipe` (the build recipe and
+its print layout), `/about` and `/components`.
+
+The code for boards is split in two. `src/domain/` is plain TypeScript with no
+React: `src/domain/shared/` holds units, species, allowances, ids and versioned
+storage, and `src/domain/cutting-board/` holds board types, geometry, validation,
+the stock layout adapter, recipe generation, example boards and undo history.
+`src/features/cutting-board/` holds the board UI. One store there, provided by the
+root route, keeps the open design, its history and the saved designs for both `/`
+and `/recipe`.
 
 The TanStack Router Vite plugin generates `src/routeTree.gen.ts` from route
 modules. Vite applies the React plugin and an `@` alias to `src/`.
@@ -27,6 +39,9 @@ modules. Vite applies the React plugin and an `@` alias to `src/`.
 | `src/routeTree.gen.ts` | Generated TanStack route registration | Manual edits |
 | `src/components/` | Shared site header, footer, navigation items, theme behavior, reusable controls, and state panels | Product-specific route composition |
 | `src/components/ui/` | Native, accessible primitives and interaction behavior | Route-owned data rules |
+| `src/features/cutting-board/` | Designer, Recipe page, Saved Designs dialog, starter picker, stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
+| `src/domain/shared/` | Units and exact fit arithmetic, species catalog, allowances, ids and versioned storage | React or cutting-board UI |
+| `src/domain/cutting-board/` | Board types, geometry, validation, `cutlist-core` adapter, recipe, example boards and undo history | React or browser storage access |
 | `src/features/component-showcase/` | Demonstrations of the shared UI primitives and their showcase styles | Required application-only behavior |
 | `src/lib/` | Shared non-UI helpers | Route-specific presentation |
 | `src/styles/` | Shared design tokens, base rules, layout, and UI component styles | Feature-specific presentation or utility syntax |
@@ -34,7 +49,7 @@ modules. Vite applies the React plugin and an `@` alias to `src/`.
 | `public/` | Files copied unchanged to the deployed root | Application source or build logic |
 | `deployment/` | Optional host configuration examples | Automatic deployment or secrets |
 | `e2e/` | Microsoft Edge journeys through Playwright | Component-unit coverage or native application behavior |
-| `src/**/*.test.tsx` | Vitest component behavior in jsdom | Real browser top-layer or deployed-host behavior |
+| `src/**/*.test.{ts,tsx}` | Vitest domain and component behavior in jsdom | Real browser top-layer or deployed-host behavior |
 | `src/test/setup.ts` | Shared Vitest setup | End-to-end setup |
 | `vite.config.ts` | Vite plugins and the `@` source alias | Deployment provider credentials |
 | `package.json` | Runtime dependencies and all documented npm commands | Ad hoc undocumented scripts |
@@ -69,13 +84,41 @@ Cloudflare Pages-style fallback rule for compatible hosts.
 
 ## 4. Data and storage
 
-The app has no backend, database, or application API. At runtime it stores only
-the theme preference under the `pattern-to-plank-theme` local storage key. The inline bootstrap in `index.html` and
-`src/components/theme-context.ts` must agree on that key and supported values.
+The app has no backend, database, or application API. User data stays on the
+device, in two `localStorage` keys:
 
-Application-specific data and persistence must be chosen explicitly and
-documented in an ADR if they introduce lasting architecture boundaries. User
-data is intended to stay on the device.
+- `pattern-to-plank-theme`: the theme preference. The inline bootstrap in
+  `index.html` and `src/components/theme-context.ts` must agree on the key and
+  supported values.
+- `pattern-to-plank-designs-v1`: the design library,
+  `{ schemaVersion: 1, activeDesignId, designs }`, owned by
+  `src/domain/shared/storage.ts`.
+
+Lengths are stored as integer micrometers. Fits are judged in integer eighths of
+a micrometer, in which 1/64" is a whole number: each stored value within 0.5 µm
+of a 1/64" multiple is treated as exactly that multiple, any other value is taken
+as it is, and the converted values are then added and compared with no
+tolerance. `cutlist-core` receives the same integers. Rounding is for display
+only, and a size shown rounded is marked with `≈`.
+
+Reading never writes. A change to a design saves the library, after checking that
+the data on the device is still readable and that the library could be loaded
+again. A failed save, such as full storage, is reported on screen. Undo history
+keeps up to 50 steps for the open design, is not saved, and starts again when
+another design is opened.
+
+Data that is damaged, from a newer schema version, or unreadable because storage
+is blocked is never written over. The designer then offers a temporary in-memory
+session, a download of the raw data when there is some, and, when storage itself
+works, a reset that needs confirmation.
+
+A design file is `{ format: 'pattern-to-plank-design', schemaVersion: 1,
+exportedAt, design }`. An import that is not valid JSON, has another format or a
+newer version, or has missing or invalid values is rejected and changes nothing.
+An imported design whose id is taken gets a new one, so it never replaces a
+saved design.
+
+Introduce further persistence explicitly and record lasting boundaries in an ADR.
 Environment variables are not currently declared by the repository.
 
 ## 5. Boundaries and invariants
@@ -85,6 +128,8 @@ Environment variables are not currently declared by the repository.
 - Shared controls preserve native semantics, keyboard operation, and accessible
   names.
 - Light and dark themes preserve the shared CSS tokens and readable contrast.
+- Every route prints light, black on white: `src/styles/base.css` overrides the
+  color tokens and the theme's inline `color-scheme` in print.
 - The theme bootstrap and provider use the same storage key and theme values.
 - `dist/` is build output and must not be edited as source.
 - Nested route refreshes require static-host fallback to `index.html`.
@@ -100,6 +145,13 @@ Product direction lives in [`VISION.md`](../VISION.md) and [`STRATEGY.md`](../ST
 React 19 renders the application and React DOM mounts it. TanStack Router
 owns file routing and route metadata. Vite provides development and static
 build tooling, with TypeScript enforcing source types.
+
+`@chefmooon/cutlist-core` (pinned to 0.1.1) lays strips out on stock boards and
+verifies each layout, and supplies the unit conversions. Only
+`src/domain/cutting-board/cutlist-adapter.ts` calls its optimizer: it locks
+grain, sets the package's edge trim to 0 because allowances are already in each
+strip size, and gives unpriced stock a stand-in price that only ranks layouts and
+is never shown.
 
 Fontsource supplies Inter Variable locally. Phosphor supplies the default
 icon library. ESLint, Vitest, Testing Library, jsdom, and Playwright provide
@@ -133,8 +185,10 @@ numbered ADRs.
 
 ## 9. Known gaps
 
-The app has no application data model, board editor, or chosen deployment
-target yet.
+There is no offcut inventory, end-grain design or chosen deployment target yet.
+Each species has one stock board size per design. Open tabs do not sync with each
+other: each saves its own copy of the library, so the last save wins. Printing on
+paper and dragging on a physical touch device are checked by hand.
 
 Monitoring, rollback automation, hosting ownership, custom environment
 variables, and project domains are not established by the repository.
@@ -145,7 +199,7 @@ header configuration.
 
 Use Phosphor (`@phosphor-icons/react`) as the default icon library. Hide decorative icons from assistive technology and give icon-only controls accessible names.
 
-The component showcase and the current theme tokens are kept for now; both are decided later. `public/icons.svg` is an unused optional sprite, and `public/favicon.svg` is a placeholder.
+The component showcase is kept for now and decided later. The theme tokens are Bench Slate, described in [`DESIGN.md`](DESIGN.md); light `--border-control` is `#848780`, dark `--border-control` is `#6f7885` and light `--success` is `#18784e`, set for contrast. `public/icons.svg` is an unused optional sprite, and `public/favicon.svg` is a placeholder.
 
 ## Routes, errors, and not-found pages
 
@@ -262,6 +316,6 @@ Focus starts on the dialog, or on a descendant matching `initialFocusSelector` (
 
 - `npm test` runs Vitest component tests with React Testing Library in jsdom.
 - `npm run test:watch` watches component tests.
-- Run `npm run test:e2e` for Microsoft Edge browser tests (`npx playwright install msedge` once if Edge is missing). The project tests in Edge rather than Playwright's bundled Chromium; shell coverage verifies navigation, current-page state, responsive widths, and footer placement. The showcase and dropdown browser journeys are in `e2e/components.spec.ts` and `e2e/dropdown.spec.ts`.
+- Run `npm run test:e2e` for Microsoft Edge browser tests (`npx playwright install msedge` once if Edge is missing). The project tests in Edge rather than Playwright's bundled Chromium; shell coverage verifies navigation, current-page state, responsive widths, and footer placement. The showcase and dropdown browser journeys are in `e2e/components.spec.ts` and `e2e/dropdown.spec.ts`, and the designer, saved design, recipe, print and touch journeys are in `e2e/cutting-board.spec.ts`.
 
 Playwright starts its own Vite server on `127.0.0.1:4173` and stops it after the run. Leave that port free. Browser coverage checks the app's not-found navigation, modal keyboard focus, dismissal, focus restoration, narrow/medium/wide layouts, and form validation. Screenshots and traces for failures are saved under `test-results/`. Component tests mock dialog methods because jsdom does not implement the browser top layer; use browser tests to verify real focus behavior. CI runs both suites and uploads browser failure artifacts. These checks do not replace screen reader or deployed-host validation.
