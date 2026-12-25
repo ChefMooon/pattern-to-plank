@@ -31,7 +31,10 @@ This document describes the visual design of Pattern to Plank. The chosen visual
 - Start with a single centered content column, generous spacing, and fluid page padding. Use wider layouts only when content benefits from them.
 - `.page-content--workspace`, added alongside `.page-content`, is the full-bleed layout up to `90rem` for editor workspaces.
 - Layer scale: `--z-base` (1), `--z-selected` (3), `--z-sticky` (10), `--z-skip` (20, the skip link). Use these tokens for `z-index`. Native modal dialogs and popover menus use the browser top layer above them.
-- Navigation and page content should remain usable at narrow widths without horizontal scrolling.
+- Navigation and page content should remain usable at narrow widths without horizontal scrolling. Recipe tables fit a phone; only the stock drawings scroll sideways, inside their card, and the page says so.
+- Touch screens (`pointer: coarse`) get controls of about 44px. Set this in the shared styles, not per page.
+- On touch screens the board is the editing view: every strip is at least 44px tall, in proportion to the others, and a small to-scale picture in the size bar shows the true shape. When a board mixes very narrow and wide strips the proportions give way, and the width ruler drops its scale rather than show a wrong one.
+- On a phone the selected strip's controls dock at the bottom of the screen while the board is in view, and come to rest under the board. From `40rem` the controls sit beside the board.
 - Use semantic landmarks (`header`, labeled `nav`, `main`, `footer` as needed) and keep a visible keyboard focus path, including the skip link.
 - Keep shared navigation in `SiteHeader` and route entries in `nav-items.ts`. Use TanStack `Link` so route navigation and `aria-current="page"` remain available to keyboard and assistive technology users.
 - Keep the shared footer in `SiteFooter`, using existing border, spacing, and muted text tokens. Flexible main content keeps it at the bottom on short pages; the footer itself is not a focus stop.

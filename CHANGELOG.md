@@ -21,7 +21,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 - Adopted the Bench Slate visual design for the light and dark themes. Printed pages are black on white in either theme.
 - The header links home from the app name and stays within two rows on a phone. The component showcase is no longer in the navigation; its address still works.
-- On a phone the designer's toolbar is shorter, so the board starts higher on the screen.
+- On touch screens every strip on the board is tall enough for a finger, next to a small picture of the board to scale. On a phone the selected strip's controls stay at the bottom of the screen; on tablets and phones held sideways they sit beside the board.
+- Buttons, links and fields are about 44px on touch screens, and dragging a strip to the edge of the screen scrolls the board.
+- The recipe's tables fit a phone without sideways scrolling.
 - Stock layout drawings fill the width of their card and of the printed page, and printed offcut hatching is lighter than the cut lines.
 
 ### Fixed
@@ -29,3 +31,5 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Screen readers announce an action again when it repeats, and say when an edit makes the board unbuildable or buildable again.
 - Escape in a size or price field goes back to the stored value.
 - Dialogs keep collapsible sections in the Tab order.
+- A new page opens at its top instead of keeping the last page's scroll position, and keyboard focus moves to it.
+- A design file with an extreme board length no longer freezes the page.

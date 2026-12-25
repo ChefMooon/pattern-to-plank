@@ -77,7 +77,9 @@ light, or dark state while `src/routes/__root.tsx` renders the skip link,
 from the typed route links in `src/components/nav-items.ts`, and the theme toggle. `SiteFooter` provides the shared footer landmark.
 
 TanStack Router maps file routes to generated route definitions. Internal
-navigation uses TanStack `Link`; route modules supply head metadata. The
+navigation uses TanStack `Link`; route modules supply head metadata. A new page
+opens at its top, going back restores the scroll position, and focus moves to the
+main landmark when the link that was followed is gone. The
 root route composes the shared shell and supplies metadata defaults.
 `SiteHeader` and `src/components/nav-items.ts` own shared navigation.
 
@@ -334,6 +336,6 @@ Focus starts on the dialog, or on a descendant matching `initialFocusSelector` (
 
 - `npm test` runs Vitest component tests with React Testing Library in jsdom.
 - `npm run test:watch` watches component tests.
-- Run `npm run test:e2e` for Microsoft Edge browser tests (`npx playwright install msedge` once if Edge is missing). The project tests in Edge rather than Playwright's bundled Chromium; shell coverage verifies navigation, current-page state, responsive widths, and footer placement. The showcase and dropdown browser journeys are in `e2e/components.spec.ts` and `e2e/dropdown.spec.ts`, and the designer, saved design, recipe, print and touch journeys are in `e2e/cutting-board.spec.ts`.
+- Run `npm run test:e2e` for Microsoft Edge browser tests (`npx playwright install msedge` once if Edge is missing). The project tests in Edge rather than Playwright's bundled Chromium; shell coverage verifies navigation, current-page state, responsive widths, and footer placement. The showcase and dropdown browser journeys are in `e2e/components.spec.ts` and `e2e/dropdown.spec.ts`, and the designer, saved design, recipe, print and drag journeys are in `e2e/cutting-board.spec.ts`. `e2e/mobile.spec.ts` checks target sizes, page fit and strip editing by touch at five phone and tablet sizes, using the helpers in `e2e/touch.ts`.
 
 Playwright starts its own Vite server on `127.0.0.1:4173` and stops it after the run. Leave that port free, or set `PLAYWRIGHT_PORT` to another one (the default is `4173`). Browser coverage checks the app's not-found navigation, modal keyboard focus, dismissal, focus restoration, narrow/medium/wide layouts, and form validation. Screenshots and traces for failures are saved under `test-results/`. Component tests mock dialog methods because jsdom does not implement the browser top layer; use browser tests to verify real focus behavior. CI runs both suites and uploads browser failure artifacts. These checks do not replace screen reader or deployed-host validation.
