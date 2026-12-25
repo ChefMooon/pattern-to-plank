@@ -14,9 +14,18 @@ const TICKS: Record<UnitSystem, [major: number, minor: number][]> = {
   mm: [[20, 4], [50, 10], [100, 20], [200, 40], [500, 100], [1000, 200]],
 }
 
+/** At most six major intervals. Past the table the last one doubles, so no size can draw endless ticks. */
+function tickSteps(total: number, unit: UnitSystem): [major: number, minor: number] {
+  const listed = TICKS[unit].find(([step]) => total / step <= 6)
+  if (listed) return listed
+  let [major, minor] = TICKS[unit].at(-1)!
+  while (total / major > 6) [major, minor] = [major * 2, minor * 2]
+  return [major, minor]
+}
+
 function Ruler({ axis, totalUm, unit }: { axis: 'length' | 'width'; totalUm: number; unit: UnitSystem }) {
   const total = totalUm / (unit === 'in' ? umFromInches(1) : umFromMillimeters(1))
-  const [major, minor] = TICKS[unit].find(([step]) => total / step <= 6) ?? TICKS[unit].at(-1)!
+  const [major, minor] = tickSteps(total, unit)
   const ticks = Array.from({ length: Math.floor(total / minor + 1e-6) + 1 }, (_, index) => index * minor)
 
   return (
