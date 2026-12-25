@@ -11,8 +11,8 @@ export const Route = createFileRoute('/about')({
   component: () => (
     <div className="page-copy page-copy--narrow">
       <h1>About</h1>
-      <p className="lead">Pattern to Plank will be a private, account-free web app for hobby woodworkers: design a cutting board, offcuts first, and get the plan to build it.</p>
-      <p>It is in early development. Your data will stay on your device.</p>
+      <p className="lead">Pattern to Plank is a private, account-free web app for hobby woodworkers: design a face or edge grain cutting board and get the plan to build it.</p>
+      <p>It is in early development: offcut-first and end grain are not built yet. Your data stays on your device.</p>
       <div><ButtonLink variant="outline" to="/">Back home</ButtonLink></div>
     </div>
   ),
