@@ -3,11 +3,11 @@ import { expect, test } from '@playwright/test'
 test('main navigation links work and aria-current follows the page', async ({ page }) => {
   await page.goto('/')
   const navigation = page.getByRole('navigation', { name: 'Main navigation' })
-  await expect(navigation.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  await expect(navigation.getByRole('link', { name: 'Designer' })).toHaveAttribute('aria-current', 'page')
   await navigation.getByRole('link', { name: 'About' }).click()
   await expect(page).toHaveURL('/about')
   await expect(navigation.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page')
-  await expect(navigation.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page')
+  await expect(navigation.getByRole('link', { name: 'Designer' })).not.toHaveAttribute('aria-current', 'page')
 })
 
 test('the footer stays at the bottom on a short page and the shell fits narrow and wide screens', async ({ page }) => {

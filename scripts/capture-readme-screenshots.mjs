@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from '@playwright/test'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const SCREEN = { route: '/', heading: 'Pattern to Plank' }
+const SCREEN = { route: '/', heading: 'Walnut & Maple Prep Board' }
 const server = await createServer({ root, logLevel: 'error', server: { host: '127.0.0.1', hmr: false } })
 let browser
 const images = []

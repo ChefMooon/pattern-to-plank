@@ -1,0 +1,86 @@
+/* The designer workspace. Colors come from tokens.css; species fills are set per strip. */
+.editor__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); border-bottom: 1px solid var(--border); background: var(--surface); padding: var(--space-3) var(--space-4); }
+.editor__toolbar h1 { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; font-size: 1.25rem; line-height: 1.3; }
+.editor__segment { display: flex; gap: var(--space-1); }
+.editor__segment--unit .button { min-width: 2.5rem; }
+.editor__workspace { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
+.editor__bench { display: flex; min-width: 0; flex-direction: column; gap: var(--space-4); background: var(--well); padding: var(--space-4); }
+.editor__summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--space-2) var(--space-3); font-size: 0.875rem; }
+.editor__ok { flex: none; color: var(--success); }
+.editor__size { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.editor__size > span:not([aria-hidden]) { min-width: 10ch; text-align: center; white-space: nowrap; }
+.editor__alert-title { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.editor__bench .alert ul { margin: var(--space-2) 0 0; padding-left: 1.25rem; }
+
+.drawing { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); grid-template-rows: auto auto; width: 100%; max-width: calc(2.75rem + max(16rem, 65vh * var(--cap-ratio))); margin-inline: auto; padding-right: var(--space-2); padding-bottom: var(--space-4); }
+.ruler { display: flex; color: var(--muted-foreground); font-size: 0.6875rem; line-height: 1rem; }
+.ruler__total { color: var(--foreground); font-size: 0.8125rem; text-align: center; white-space: nowrap; }
+.ruler__scale { position: relative; }
+.ruler__tick { position: absolute; }
+.ruler__label { position: absolute; }
+.ruler--length { grid-column: 2; grid-row: 1; flex-direction: column; }
+.ruler--length .ruler__scale { height: 1.75rem; border-bottom: 1px solid var(--dim-line); }
+.ruler--length .ruler__tick { bottom: 0; left: var(--at); height: 0.25rem; border-left: 1px solid var(--ruler-tick); }
+.ruler--length .ruler__tick--major { height: 0.5rem; border-color: var(--ruler-major); }
+.ruler--length .ruler__label { bottom: 0.5rem; left: 0; transform: translateX(-50%); }
+.ruler--width { grid-column: 1; grid-row: 2; justify-content: flex-end; }
+.ruler--width .ruler__total { writing-mode: vertical-rl; transform: rotate(180deg); }
+.ruler--width .ruler__scale { width: 1.75rem; border-right: 1px solid var(--dim-line); }
+.ruler--width .ruler__tick { top: var(--at); right: 0; width: 0.25rem; border-top: 1px solid var(--ruler-tick); }
+.ruler--width .ruler__tick--major { width: 0.5rem; border-color: var(--ruler-major); }
+.ruler--width .ruler__label { top: 0; right: 0.625rem; transform: translateY(-50%); }
+
+.board { grid-column: 2; grid-row: 2; display: flex; min-width: 0; min-height: 0; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--border-strong); box-shadow: var(--board-shadow); list-style: none; }
+.strip { position: relative; display: flex; min-height: 0; flex-basis: 0; flex-shrink: 1; background: var(--strip-fill); color: var(--strip-text); font-size: 0.75rem; line-height: 1; }
+.strip + .strip { border-top: 1px solid var(--border-strong); }
+@media (hover: hover) { .strip:hover { filter: brightness(1.08); } }
+.strip[data-selected="true"] { z-index: var(--z-selected); outline: 2px solid var(--primary); outline-offset: -2px; }
+:root:not(.dark) .strip[data-selected="true"] { box-shadow: inset 0 0 0 3px rgba(255,255,255,0.35); }
+.strip--invalid::after { content: ""; position: absolute; inset: 2px; border: 2px dashed var(--strip-text); pointer-events: none; }
+.strip--dragging { opacity: 0.85; }
+.strip--drop-before::before, .strip--drop-after::before { content: ""; position: absolute; z-index: var(--z-selected); right: 0; left: 0; height: 4px; background: var(--primary); outline: 1px solid var(--handle-bg); }
+.strip--drop-before::before { top: -2px; }
+.strip--drop-after::before { bottom: -2px; }
+.strip__grip { display: flex; width: 1.75rem; flex: none; align-items: center; justify-content: center; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.strip__select { display: flex; min-width: 0; min-height: 0; flex: 1; align-items: center; gap: var(--space-2); overflow: hidden; border: 0; padding: 0 var(--space-2) 0 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.strip__select:focus-visible { outline-offset: -3px; }
+.strip__select svg { flex: none; }
+.strip__name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip__width { min-width: 4.5rem; flex: none; text-align: end; white-space: nowrap; }
+/* A strip shorter than its 12px text drops the visible label; the button keeps its accessible name. */
+.strip__grip, .strip__select { container-type: size; }
+@container (max-height: 11.98px) {
+  .strip__grip svg { visibility: hidden; }
+  .strip__select > * { position: absolute; width: 1px; min-width: 0; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.strip__resize { position: absolute; bottom: 0; left: 66%; display: flex; width: 3rem; height: 1rem; align-items: center; justify-content: center; transform: translate(-50%, 50%); border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--handle-bg); color: var(--foreground); cursor: ns-resize; touch-action: none; user-select: none; }
+.strip__resize::before { content: ""; position: absolute; top: 50%; right: 0; left: 0; height: 28px; transform: translateY(-50%); }
+.board-empty { display: grid; justify-items: center; gap: var(--space-3); border: 1px dashed var(--border-strong); border-radius: var(--radius); padding: var(--space-8) var(--space-4); text-align: center; }
+
+.inspector { display: flex; min-width: 0; flex-direction: column; gap: var(--space-4); border-left: 1px solid var(--border); background: var(--surface); padding: var(--space-4); }
+.inspector__section { display: grid; gap: var(--space-3); }
+.inspector__section h2 { font-size: 1rem; }
+.inspector__species { display: flex; align-items: flex-end; gap: var(--space-2); }
+.inspector__species .field { flex: 1; }
+.inspector__swatch { width: 2.75rem; height: 2.75rem; flex: none; border: 1px solid var(--border-strong); border-radius: var(--radius); }
+.inspector__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.inspector__step { min-width: 6.5rem; }
+.inspector__errors { margin: 0; padding-left: 1.25rem; color: var(--danger); font-size: 0.8125rem; }
+.inspector__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-3); }
+.inspector__readout { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 0.875rem; }
+.inspector__note { margin-top: var(--space-3); color: var(--muted-foreground); font-size: 0.8125rem; }
+.inspector__stock { display: grid; gap: var(--space-4); }
+
+@media (max-width: 1024px) {
+  .editor__workspace { grid-template-columns: minmax(0, 1fr); }
+  .inspector { border-top: 1px solid var(--border); border-left: 0; }
+}
+@media (max-width: 479.98px) {
+  .inspector__fields { grid-template-columns: minmax(0, 1fr); }
+  .editor__bench { padding: var(--space-3); }
+  .editor__size { font-size: 0.8125rem; }
+  /* The handle sits past the board's edge, partly in the bench padding, clear of the labels. Its touch target stays 48px by 28px. */
+  .drawing { padding-right: var(--space-3); }
+  .strip__resize { left: 100%; width: 1.5rem; transform: translateY(50%); }
+  .strip__resize::before { left: auto; width: 3rem; }
+}
