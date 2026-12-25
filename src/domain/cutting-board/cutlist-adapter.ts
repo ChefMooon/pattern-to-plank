@@ -2,7 +2,7 @@
 // that exact fits stay exact; everything returned is in um (multiples of 0.125).
 //
 // A stock board is planed to one thickness before it is cut, so each species is laid out once per
-// strip thickness and no board holds two.
+// board thickness. Strips whose thicknesses nearly match share one.
 import {
   optimizeSheets,
   UM_PER_INCH,
@@ -20,9 +20,12 @@ import type { LumberStock, RoughStrip, SpeciesLayoutInput } from './types'
 
 export type { LumberStock, RoughStrip, SpeciesLayoutInput }
 
+/** A strip can be cut from a board this much thicker than it needs; jointing removes the difference. */
+export const SHARED_THICKNESS_UM = 50
+
 /** One stock board: a sheet plan without the package's cost, which is synthetic for unpriced stock. */
 export type StockPlan = Omit<SheetPlan, 'cost'> & {
-  /** Thickness to plane this board to before cutting it, in whole um like a strip's `requiredStockThicknessUm`. */
+  /** Thickness to plane this board to before cutting it: its thickest strip's, in whole um. */
   millThicknessUm: number
 }
 
@@ -42,6 +45,8 @@ export type SpeciesLayout = {
   parts: StockPart[]
   /** The stock boards, those of one thickness together. */
   plans: StockPlan[]
+  /** The thickness of the board each input strip is cut from, in input order. */
+  stripMillThicknessUm: number[]
   warnings: PlanWarning[]
   verification: LayoutVerification
   isPriced: boolean
@@ -61,16 +66,29 @@ export type BoardStockLayout = {
 }
 
 /**
- * Strips by the thickness they are milled to, in the order each thickness first appears. Thicknesses
- * are compared in whole um, as the recipe lists them, so strips listed at one thickness share boards.
+ * The board thickness for each strip, in eighths of a um. Boards are taken from the thickest strip
+ * down, and each serves only the strips within the tolerance of its own thickness, so near sizes do
+ * not chain.
  */
-function groupByThickness(strips: RoughStrip[]): Map<number, RoughStrip[]> {
+function boardThicknesses(strips: RoughStrip[]): number[] {
+  const tolerance = toEighthUm(SHARED_THICKNESS_UM)
+  const boardFor = new Map<number, number>()
+  let board = Infinity
+  for (const thickness of strips.map((strip) => strip.millThicknessEighths).sort((a, b) => b - a)) {
+    if (board - thickness > tolerance) board = thickness
+    boardFor.set(thickness, board)
+  }
+  return strips.map((strip) => boardFor.get(strip.millThicknessEighths)!)
+}
+
+/** Strips by the thickness of their board in whole um, in the order each thickness first appears. */
+function groupByThickness(strips: RoughStrip[], millThicknessUm: number[]): Map<number, RoughStrip[]> {
   const groups = new Map<number, RoughStrip[]>()
-  for (const strip of strips) {
-    const millThicknessUm = Math.round(fromEighthUm(strip.millThicknessEighths))
-    const group = groups.get(millThicknessUm)
+  for (const [index, strip] of strips.entries()) {
+    const thickness = millThicknessUm[index]!
+    const group = groups.get(thickness)
     if (group) group.push(strip)
-    else groups.set(millThicknessUm, [strip])
+    else groups.set(thickness, [strip])
   }
   return groups
 }
@@ -133,7 +151,8 @@ export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesL
     price: isPriced ? stock.priceCents! : syntheticPrice(stock),
   }
 
-  const groups = [...groupByThickness(strips)].map(([millThicknessUm, own]) => {
+  const stripMillThicknessUm = boardThicknesses(strips).map((eighths) => Math.round(fromEighthUm(eighths)))
+  const groups = [...groupByThickness(strips, stripMillThicknessUm)].map(([millThicknessUm, own]) => {
     const problem: SheetProblem = {
       parts: groupStrips(speciesId, millThicknessUm, own),
       stock: [sheet],
@@ -159,6 +178,7 @@ export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesL
     parts: groups.flatMap(({ millThicknessUm, parts }) =>
       parts.map((part) => ({ ...part, length: fromEighthUm(part.length!), width: fromEighthUm(part.width!), millThicknessUm }))),
     plans: groups.flatMap(({ millThicknessUm, result }) => result.plans.map((plan) => toStockPlan(plan, millThicknessUm))),
+    stripMillThicknessUm,
     warnings: groups.flatMap(({ result }) => result.warnings),
     verification: {
       valid: optimizerValid && independentValid,

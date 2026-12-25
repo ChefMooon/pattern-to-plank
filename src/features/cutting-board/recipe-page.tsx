@@ -57,7 +57,7 @@ function stripGroups({ stockLayouts, stripList }: BoardRecipeResult): Map<string
       numbers: stripList
         .filter((strip) =>
           strip.speciesId === layout.speciesId
-          && strip.requiredStockThicknessUm === part.millThicknessUm
+          && strip.millThicknessUm === part.millThicknessUm
           && fromEighthUm(strip.exact.ripWidth) === part.width)
         .map((strip) => strip.number),
     })),
@@ -109,7 +109,7 @@ function Recipe({ recipe }: { recipe: BoardRecipeResult }) {
                 <th scope="col">Finished width</th>
                 <th scope="col">Rough rip width</th>
                 <th scope="col">Rough length</th>
-                <th scope="col">Required thickness</th>
+                <th scope="col">Milled thickness</th>
               </tr>
             </thead>
             <tbody>
@@ -120,7 +120,7 @@ function Recipe({ recipe }: { recipe: BoardRecipeResult }) {
                   <td className="mono">{size(strip.finishedWidthUm)}</td>
                   <td className="mono">{size(strip.ripWidthUm)}</td>
                   <td className="mono">{size(strip.roughLengthUm)}</td>
-                  <td className="mono">{size(strip.requiredStockThicknessUm)}</td>
+                  <td className="mono">{size(strip.millThicknessUm)}</td>
                 </tr>
               ))}
             </tbody>

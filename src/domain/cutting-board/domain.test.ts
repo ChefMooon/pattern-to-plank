@@ -184,7 +184,7 @@ describe('worked example 2: millimetres, edge grain', () => {
 describe('mixed widths in one species', () => {
   const inches = umFromInches
 
-  /** A stock board is planed once, so every strip cut from it must need that thickness. */
+  /** A stock board is planed once, to the thickness of its strips or at most 0.05 mm more. */
   function expectOneThicknessPerBoard(recipe: ReturnType<typeof generateBoardRecipe>) {
     const placed: string[] = []
     for (const layout of recipe.stockLayouts) {
@@ -196,8 +196,12 @@ describe('mixed widths in one species', () => {
         }
       }
     }
-    const needed = recipe.stripList.map((strip) => `${strip.speciesId} ${strip.requiredStockThicknessUm}`)
-    expect(placed.sort()).toEqual(needed.sort())
+    const listed = recipe.stripList.map((strip) => `${strip.speciesId} ${strip.millThicknessUm}`)
+    expect(placed.sort()).toEqual(listed.sort())
+    for (const { millThicknessUm, requiredStockThicknessUm } of recipe.stripList) {
+      expect(millThicknessUm - requiredStockThicknessUm).toBeGreaterThanOrEqual(0)
+      expect(millThicknessUm - requiredStockThicknessUm).toBeLessThanOrEqual(50)
+    }
   }
 
   const edgeInches = () => makeDesign(
@@ -281,6 +285,59 @@ describe('mixed widths in one species', () => {
     expect(recipe.stripList.map((strip) => strip.requiredStockThicknessUm)).toEqual([7938, 7938, 7938])
     expect(recipe.materialList[0]).toMatchObject({ boardsRequired: 1, millGroups: [{ thicknessUm: 7938, boards: 1 }] })
     expect(recipe.stockLayouts[0]!.parts.map((part) => part.quantity)).toEqual([3])
+  })
+
+  /** Edge-grain maple on 1 3/4" stock; jointing adds 1/16" to each width. */
+  const mapleEdge = (widthsUm: number[], unit: 'in' | 'mm' = 'mm') => makeDesign(widthsUm.map((um): [SpeciesId, number] => ['maple', um]), {
+    grain: 'edge',
+    unit,
+    finishedThicknessUm: inches(1.5),
+    stockBySpecies: stockFor({ thicknessUm: inches(1.75), priceCents: 1000 }),
+  })
+
+  it('cuts 31.8 mm and 1 1/4" strips from one board, planed to the thicker size', () => {
+    const widths = [inches(1.25), umFromMillimeters(31.8), inches(1.25)]
+    const recipe = generateBoardRecipe(mapleEdge(widths))
+
+    expect(recipe.errors).toEqual([])
+    expectOneThicknessPerBoard(recipe)
+    expect(recipe.stripList.map((strip) => strip.requiredStockThicknessUm)).toEqual([33_338, 33_388, 33_338])
+    expect(recipe.stripList.map((strip) => strip.millThicknessUm)).toEqual([33_388, 33_388, 33_388])
+    expect(recipe.materialList[0]).toMatchObject({ boardsRequired: 1, boardFeet: 3.5, costCents: 1000, millGroups: [{ thicknessUm: 33_388, boards: 1 }] })
+    expect(recipe.summary).toMatchObject({ boardsRequired: 1, estimatedCostCents: 1000 })
+    expect(stepText(mapleEdge(widths))).toContain(
+      'different boards, except that widths within 0.05 mm share a board planed to the thicker size (jointing removes the difference): 1 Hard Maple board to 33.4 mm.',
+    )
+    expect(stepText(mapleEdge(widths, 'in'))).toContain('widths within 0.05 mm (0.002") share a board')
+    expect(stepText(mapleEdge(widths, 'in'))).toContain('1 Hard Maple board to 1\u00A05/16".')
+  })
+
+  it('does not mention the shared thickness when no strip is planed thicker than it needs', () => {
+    expect(stepText(mapleEdge([inches(1.25), inches(1.5)]))).not.toContain('0.05 mm')
+  })
+
+  const [w317, w3175, w318] = [31_700, inches(1.25), 31_800]
+
+  it.each([
+    [[w317, w3175, w318]],
+    [[w318, w3175, w317]],
+    [[w3175, w317, w318]],
+    [[w317, w318, w3175]],
+  ])('does not chain the tolerance across %j', (widths) => {
+    const recipe = generateBoardRecipe(mapleEdge(widths))
+
+    expect(recipe.errors).toEqual([])
+    expectOneThicknessPerBoard(recipe)
+    // 31.7 is within 0.05 mm of 1 1/4" but not of the 31.8 board that 1 1/4" is cut from.
+    expect(recipe.stripList.map((strip) => [strip.finishedWidthUm, strip.millThicknessUm])).toEqual(
+      widths.map((width) => [width, width === w317 ? 33_288 : 33_388]),
+    )
+    expect(recipe.materialList[0]).toMatchObject({ boardsRequired: 2, costCents: 2000 })
+  })
+
+  it('shares a board at 0.05 mm apart but not at 0.051 mm', () => {
+    expect(generateBoardRecipe(mapleEdge([31_750, 31_800])).summary.boardsRequired).toBe(1)
+    expect(generateBoardRecipe(mapleEdge([31_749, 31_800])).summary.boardsRequired).toBe(2)
   })
 
   it.each([

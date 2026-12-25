@@ -32,7 +32,7 @@ export type CuttingBoardDesignV1 = {
 export type RoughStrip = {
   lengthEighths: number
   ripWidthEighths: number
-  /** Thickness the stock board it is cut from is planed to. */
+  /** Thickness the strip needs. The board it is cut from can be planed up to `SHARED_THICKNESS_UM` thicker. */
   millThicknessEighths: number
 }
 

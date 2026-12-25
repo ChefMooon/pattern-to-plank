@@ -236,6 +236,34 @@ describe('mixed widths in one species', () => {
   })
 })
 
+describe('nearly matching widths', () => {
+  it('shows one maple board, at the thicker size, for 31.8 mm beside 1 1/4" strips', async () => {
+    seed((design) => {
+      design.strips[1]!.widthUm = umFromMillimeters(31.8)
+      design.stockBySpecies.maple.priceCents = 1250
+    })
+    const user = open()
+
+    for (const [unit, milled] of [['in', '1\u00A05/16"'], ['mm', '33.4 mm']]) {
+      await user.click(screen.getByRole('button', { name: unit }))
+      const shown = milled!.replace('\u00A0', ' ')
+
+      const [, , maple, , total] = rows('Material needed')
+      expect(within(maple!).getAllByRole('cell').slice(1).map((cell) => cell.textContent)).toEqual(['1', '$12.50', '3.50'])
+      expect(total).toHaveTextContent('3$12.50 (excludes unpriced species)10.50')
+      // The 31.8 mm strip and a 1 1/4" one.
+      for (const row of [2, 4]) expect(within(rows('Strip list')[row]!).getAllByRole('cell')[4]).toHaveTextContent(shown)
+      expect(rows('Thickness to mill').filter((row) => row.textContent.includes('Maple')).map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent)))
+        .toEqual([[milled, '1']])
+      const drawing = screen.getByRole('heading', { name: 'Hard Maple board 1 of 1' }).closest('figure')!
+      expect(drawing).toHaveTextContent(`Plane to ${shown} thick before cutting`)
+      expect(within(drawing).getByRole('listitem')).toHaveTextContent(/^B: 4 strips, .*\(strip list #2, #4, #6, #8\)$/)
+      expect(steps()[0]).toHaveTextContent(`1 Hard Maple board to ${shown}`)
+      expect(steps()[0]).toHaveTextContent('share a board planed to the thicker size')
+    }
+  })
+})
+
 describe('ways to the recipe', () => {
   it('is in the main navigation', () => {
     expect(navItems.map((item) => `${item.label} ${item.to}`)).toContain('Recipe /recipe')

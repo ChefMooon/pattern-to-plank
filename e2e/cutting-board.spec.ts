@@ -293,6 +293,23 @@ test('mixed widths of one species are cut from boards of their own thickness, in
   }
 })
 
+test('a 31.8 mm strip shares its board with 1 1/4" strips, planed to the thicker size', async ({ page }) => {
+  await startExample(page, PREP)
+  await page.getByRole('button', { name: 'mm', exact: true }).click()
+  await stripButton(page, 1).click()
+  await widthField(page).fill('31.8')
+  await widthField(page).press('Enter')
+  await expect(page.locator('.editor__summary')).toContainText('3 boards')
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Recipe' }).click()
+
+  const maple = (name: string) => page.getByRole('table', { name }).getByRole('row').filter({ hasText: 'Hard Maple' })
+  await expect(maple('Material needed').getByRole('cell').nth(1)).toHaveText('1')
+  await expect(maple('Thickness to mill').getByRole('cell')).toHaveText(['33.4 mm', '1'])
+  await expect(maple('Strip list').locator('td:last-child')).toHaveText(Array(4).fill('33.4 mm'))
+  await expect(page.getByRole('img', { name: /^Hard Maple board 1 of 1: 4 strips .* planed to 33\.4 mm$/ })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Build steps' }).getByRole('listitem').first()).toContainText('1 Hard Maple board to 33.4 mm')
+})
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`stock layouts fill their cards on screen and on Letter and A4 paper from ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })

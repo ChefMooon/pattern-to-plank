@@ -2,7 +2,7 @@
 import { UM_PER_INCH } from '@chefmooon/cutlist-core'
 import { speciesName } from '../shared/species'
 import { formatMeasurement } from '../shared/units'
-import type { SpeciesLayout, StockPlan } from './cutlist-adapter'
+import { SHARED_THICKNESS_UM, type SpeciesLayout, type StockPlan } from './cutlist-adapter'
 import { boardGeometry, finishedWidthUm, roughLengthUm, roughThicknessUm, roughWidthUm, type StripGeometry } from './geometry'
 import type { CuttingBoardDesignV1, GrainMode, SpeciesId, SpeciesStock, UnitSystem } from './types'
 import { stockFor, usedSpeciesIds, validateBoard, type ValidationIssue } from './validation'
@@ -25,7 +25,12 @@ export type RecipeSummary = {
   unpricedSpeciesIds: SpeciesId[]
 }
 
-export type RecipeStrip = StripGeometry & { number: number; speciesName: string }
+export type RecipeStrip = StripGeometry & {
+  number: number
+  speciesName: string
+  /** Thickness of the board it is cut from: its required thickness, or a little more when it shares one. */
+  millThicknessUm: number
+}
 
 export type RecipeMaterial = {
   speciesId: SpeciesId
@@ -68,6 +73,14 @@ function millGroups(plans: StockPlan[]): MillGroup[] {
   return [...boards].map(([thicknessUm, count]) => ({ thicknessUm, boards: count }))
 }
 
+/** The board thickness of each laid-out strip, by strip id. */
+function millThicknessByStrip(design: CuttingBoardDesignV1, layouts: SpeciesLayout[]): Map<string, number> {
+  return new Map(layouts.flatMap(({ speciesId, stripMillThicknessUm }) =>
+    design.strips
+      .filter((strip) => strip.speciesId === speciesId)
+      .map((strip, index) => [strip.id, stripMillThicknessUm[index]!] as const)))
+}
+
 /** Counts strips that share a label, keeping the order they first appear in. */
 function tally(strips: RecipeStrip[], label: (strip: RecipeStrip) => string): string {
   const counts = new Map<string, number>()
@@ -85,6 +98,10 @@ function buildSteps(design: CuttingBoardDesignV1, materials: RecipeMaterial[], s
     .flatMap((material) => material.millGroups.map(({ thicknessUm, boards }) =>
       `${boards} ${material.speciesName} board${boards === 1 ? '' : 's'} to ${size(thicknessUm)}`))
     .join('; ')
+  const tolerance = `${SHARED_THICKNESS_UM / 1000} mm${design.unit === 'in' ? ' (0.002")' : ''}`
+  const sharing = strips.some((strip) => strip.millThicknessUm !== strip.requiredStockThicknessUm)
+    ? `, except that widths within ${tolerance} share a board planed to the thicker size (jointing removes the difference)`
+    : ''
   const rips = tally(strips, (strip) => `${strip.speciesName} ${size(strip.ripWidthUm)} wide`)
   const order = strips.map((strip) => `${strip.number}. ${strip.speciesName} ${size(strip.finishedWidthUm)}`).join(', ')
 
@@ -93,7 +110,7 @@ function buildSteps(design: CuttingBoardDesignV1, materials: RecipeMaterial[], s
       'Mill stock to thickness',
       face
         ? `Joint one face of each board flat, then plane it to thickness: ${size(summary.roughThicknessUm)} for every strip.`
-        : `Joint one face of each board flat, then plane it to the one thickness shown on its stock layout. In edge grain the stock thickness becomes the strip width, so strips of different widths come from different boards: ${thicknesses}.`,
+        : `Joint one face of each board flat, then plane it to the one thickness shown on its stock layout. In edge grain the stock thickness becomes the strip width, so strips of different widths come from different boards${sharing}: ${thicknesses}.`,
     ],
     [
       'Crosscut to rough length',
@@ -135,7 +152,13 @@ export function generateBoardRecipe(design: CuttingBoardDesignV1): BoardRecipeRe
   const buildable = errors.length === 0
   const plan = buildable ? layout : null
 
-  const stripList = boardGeometry(design).map((strip, index) => ({ ...strip, number: index + 1, speciesName: speciesName(strip.speciesId) }))
+  const milled = millThicknessByStrip(design, plan?.species ?? [])
+  const stripList = boardGeometry(design).map((strip, index) => ({
+    ...strip,
+    number: index + 1,
+    speciesName: speciesName(strip.speciesId),
+    millThicknessUm: milled.get(strip.stripId) ?? strip.requiredStockThicknessUm,
+  }))
 
   const materialList = usedSpeciesIds(design).map((speciesId): RecipeMaterial => {
     const stock = stockFor(design, speciesId) ?? null
