@@ -270,6 +270,32 @@ describe('mixed widths in one species', () => {
     expect(stepText(design)).toContain('1 Black Walnut board to 26.5 mm; 1 Black Walnut board to 21.5 mm; 1 Hard Maple board to 21.5 mm.')
   })
 
+  it('shares a board between inch and metric widths that are listed at one thickness', () => {
+    // 13/64" is stored as 5159 um and 5.16 mm as 5160 um; with 7/64" jointing both are listed at 7938 um.
+    const recipe = generateBoardRecipe(makeDesign([['walnut', inches(13 / 64)], ['walnut', umFromMillimeters(5.16)], ['walnut', inches(13 / 64)]], {
+      grain: 'edge',
+      allowances: { ...DEFAULT_ALLOWANCES, jointingUm: inches(7 / 64) },
+    }))
+
+    expect(recipe.errors).toEqual([])
+    expect(recipe.stripList.map((strip) => strip.requiredStockThicknessUm)).toEqual([7938, 7938, 7938])
+    expect(recipe.materialList[0]).toMatchObject({ boardsRequired: 1, millGroups: [{ thicknessUm: 7938, boards: 1 }] })
+    expect(recipe.stockLayouts[0]!.parts.map((part) => part.quantity)).toEqual([3])
+  })
+
+  it.each([
+    [[2.5, 1.25, 1, 2], 1],
+    [[1.25, 1.25, 2, 2.5], 1],
+    [[1.75, 1.75, 1.5, 1, 2.5], 1],
+    // 13 7/16" of rips and kerf: more than the two rows of one board hold.
+    [[2.5, 2.5, 2.5, 2.5, 2.5], 2],
+  ])('packs face-grain widths %j on the same boards in any order', (widths, boards) => {
+    for (const order of [widths, widths.toReversed(), widths.toSorted((a, b) => a - b)]) {
+      const { summary } = generateBoardRecipe(makeDesign(order.map((width): [SpeciesId, number] => ['maple', inches(width)])))
+      expect(summary.boardsRequired).toBe(boards)
+    }
+  })
+
   it('shares boards between widths in face grain, where every strip is one thickness', () => {
     const recipe = generateBoardRecipe(makeDesign([['walnut', inches(2)], ['walnut', inches(1)], ['walnut', inches(0.75)]]))
 

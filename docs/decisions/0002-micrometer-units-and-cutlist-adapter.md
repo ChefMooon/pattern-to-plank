@@ -32,7 +32,11 @@ widths never share a board:
 - A part's width is the rip width: the strip's finished width plus jointing in
   face grain, or the board's finished thickness plus flattening in edge grain.
   The other of those two sums is the stock thickness the strip needs, which
-  `validation.ts` checks itself and the adapter groups the strips by.
+  `validation.ts` checks itself and the adapter groups the strips by, in whole
+  um as the recipe lists it.
+- Part ids sort widest first, because the package places parts of one length in
+  id order and this order usually needs the fewest boards. It is not always the
+  minimum: a tight fit can still take one board more.
 - Saw kerf is `SheetProblem.kerf`.
 - `SheetProblem.trim` is 0. Passing end trim there would also take it off the
   stock width.

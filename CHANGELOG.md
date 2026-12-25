@@ -29,6 +29,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 
 - Edge-grain recipes no longer put strips of different widths on one stock board. Each stock board is now planed to one thickness, shown on its drawing and in a "Thickness to mill" table, so a board with mixed widths in one species can need more lumber than before.
+- Recipes with several strip widths of one species on a board often need fewer stock boards, because the widest strips are now laid out first.
 - Screen readers announce an action again when it repeats, and say when an edit makes the board unbuildable or buildable again.
 - Escape in a size or price field goes back to the stored value.
 - Dialogs keep collapsible sections in the Tab order.

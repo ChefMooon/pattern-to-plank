@@ -60,21 +60,29 @@ export type BoardStockLayout = {
   estimatedCostCents: number | null
 }
 
-/** Strips by the thickness they are milled to, in the order each thickness first appears. */
+/**
+ * Strips by the thickness they are milled to, in the order each thickness first appears. Thicknesses
+ * are compared in whole um, as the recipe lists them, so strips listed at one thickness share boards.
+ */
 function groupByThickness(strips: RoughStrip[]): Map<number, RoughStrip[]> {
   const groups = new Map<number, RoughStrip[]>()
   for (const strip of strips) {
-    const group = groups.get(strip.millThicknessEighths)
+    const millThicknessUm = Math.round(fromEighthUm(strip.millThicknessEighths))
+    const group = groups.get(millThicknessUm)
     if (group) group.push(strip)
-    else groups.set(strip.millThicknessEighths, [strip])
+    else groups.set(millThicknessUm, [strip])
   }
   return groups
 }
 
-function groupStrips(speciesId: string, millThicknessEighths: number, strips: RoughStrip[]): SheetPart[] {
+function groupStrips(speciesId: string, millThicknessUm: number, strips: RoughStrip[]): SheetPart[] {
   const parts = new Map<string, SheetPart>()
+  // cutlist-core places parts of one length in the order of their ids. Widest first wastes
+  // least, so each id starts with its width's place in that order.
+  const widths = [...new Set(strips.map((strip) => strip.ripWidthEighths))].sort((a, b) => b - a)
   for (const { lengthEighths, ripWidthEighths } of strips) {
-    const id = `${speciesId}:${fromEighthUm(millThicknessEighths)}:${fromEighthUm(lengthEighths)}x${fromEighthUm(ripWidthEighths)}`
+    const order = String(widths.indexOf(ripWidthEighths)).padStart(6, '0')
+    const id = `${speciesId}:${millThicknessUm}:${order}:${fromEighthUm(lengthEighths)}x${fromEighthUm(ripWidthEighths)}`
     const part = parts.get(id)
     if (part) part.quantity += 1
     else parts.set(id, { id, length: lengthEighths, width: ripWidthEighths, quantity: 1, grainLocked: true })
@@ -125,9 +133,9 @@ export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesL
     price: isPriced ? stock.priceCents! : syntheticPrice(stock),
   }
 
-  const groups = [...groupByThickness(strips)].map(([millThicknessEighths, own]) => {
+  const groups = [...groupByThickness(strips)].map(([millThicknessUm, own]) => {
     const problem: SheetProblem = {
-      parts: groupStrips(speciesId, millThicknessEighths, own),
+      parts: groupStrips(speciesId, millThicknessUm, own),
       stock: [sheet],
       kerf: toEighthUm(kerfUm),
       // Trim comes off all four edges; end trim, jointing and flattening are already included in each strip size.
@@ -135,7 +143,7 @@ export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesL
     }
     const result = optimizeSheets(problem)
     const independent = verifySheetPlan(problem, result.plans)
-    return { millThicknessUm: Math.round(fromEighthUm(millThicknessEighths)), parts: problem.parts, result, independent }
+    return { millThicknessUm, parts: problem.parts, result, independent }
   })
 
   const errors = new Map(
