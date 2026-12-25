@@ -20,3 +20,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - Adopted the Bench Slate visual design for the light and dark themes. Printed pages are black on white in either theme.
+- The header links home from the app name and stays within two rows on a phone. The component showcase is no longer in the navigation; its address still works.
+- On a phone the designer's toolbar is shorter, so the board starts higher on the screen.
+- Stock layout drawings fill the width of their card and of the printed page, and printed offcut hatching is lighter than the cut lines.
+
+### Fixed
+
+- Screen readers announce an action again when it repeats, and say when an edit makes the board unbuildable or buildable again.
+- Escape in a size or price field goes back to the stored value.
+- Dialogs keep collapsible sections in the Tab order.

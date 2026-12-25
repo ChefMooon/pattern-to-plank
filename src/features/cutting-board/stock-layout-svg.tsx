@@ -35,7 +35,7 @@ export function StockLayoutSvg({ plan, stock, groups, speciesName, boardNumber, 
   const title = `${speciesName} board ${boardNumber} of ${boardCount}`
   const { lengthUm, widthUm, thicknessUm } = stock
 
-  // Sized in drawing units so that labels are 12px to 16px on screen; see recipe.css.
+  // Sized in drawing units so that labels are at least 12px on screen; see recipe.css.
   const fontSize = lengthUm / 48
   const hatch = lengthUm / 96
 

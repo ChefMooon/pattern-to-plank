@@ -22,7 +22,7 @@
 
 .stock-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--space-3); }
 /* The drawing scales its labels with itself: the minimum width keeps them at least 12px. */
-.stock-layout__svg { width: 100%; min-width: 36rem; max-width: 48rem; height: auto; overflow: visible; fill: var(--foreground); }
+.stock-layout__svg { width: 100%; min-width: 36rem; max-width: none; height: auto; overflow: visible; fill: var(--foreground); }
 .stock-layout__board { fill: var(--surface-subtle); }
 .stock-layout__offcut, .stock-layout__part, .stock-layout__outline { stroke: var(--foreground); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .stock-layout__part { fill: var(--accent-subtle); }
@@ -47,7 +47,9 @@
   .recipe__table { font-size: 0.75rem; }
   .recipe__table th, .recipe__table td { padding: var(--space-1) var(--space-2); }
   .recipe__table td.mono { white-space: normal; }
-  .recipe__table tr, .stock-layout, .recipe__step, .recipe .alert { break-inside: avoid; }
+  .recipe__table tr, .stock-layout, .recipe__step, .recipe .alert, .recipe__facts > div { break-inside: avoid; }
   .recipe h2, .recipe h3, .recipe__section > p { break-after: avoid; }
   .stock-layout__svg { min-width: 0; max-width: 100%; }
+  /* Lighter than the cut lines, which stay solid black. */
+  .stock-layout__hatch { stroke: #666; }
 }

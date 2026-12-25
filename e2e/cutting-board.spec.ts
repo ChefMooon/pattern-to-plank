@@ -269,6 +269,34 @@ test('a buildable recipe lists strips, material, layouts and steps, and prints w
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
+  test(`stock layouts fill their cards on screen and on Letter and A4 paper from ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await startExample(page, PREP)
+    await page.goto('/recipe')
+    await expect(page.locator('.stock-layout__svg')).toHaveCount(3)
+
+    const fill = () => page.locator('.stock-layout').first().evaluate((card) =>
+      card.querySelector('svg')!.getBoundingClientRect().width / card.querySelector('.recipe__scroll')!.clientWidth)
+    expect(await fill()).toBeGreaterThanOrEqual(0.95)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    expect(await fill()).toBeGreaterThanOrEqual(0.95)
+
+    await page.emulateMedia({ media: 'print', colorScheme })
+    // Letter and A4 at 96 dots per inch, less the 12mm page margins.
+    for (const width of [816 - 91, 794 - 91]) {
+      await page.setViewportSize({ width, height: 1056 })
+      expect(await fill()).toBeGreaterThanOrEqual(0.95)
+      expect(await fitsWidth(page)).toBe(true)
+      await expect(page.locator('.stock-layout__hatch').first()).toHaveCSS('stroke', 'rgb(102, 102, 102)')
+      await expect(page.locator('.stock-layout__part').first()).toHaveCSS('stroke', 'rgb(0, 0, 0)')
+      await expect(page.locator('.recipe__facts > div').first()).toHaveCSS('break-inside', 'avoid')
+      await expect(page.locator('.recipe-toolbar')).toBeHidden()
+    }
+  })
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
   test(`the narrow designer keeps the board high on the screen and the handle off its edge in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 320, height: 640 })
