@@ -28,9 +28,10 @@ export type CuttingBoardDesignV1 = {
   updatedAt: string
 }
 
+/** Exact rough sizes, in eighths of a um (see `toEighthUm`). */
 export type RoughStrip = {
-  lengthUm: number
-  ripWidthUm: number
+  lengthEighths: number
+  ripWidthEighths: number
 }
 
 export type LumberStock = {

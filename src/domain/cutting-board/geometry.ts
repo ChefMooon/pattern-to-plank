@@ -1,4 +1,6 @@
-// Finished and rough strip sizes. All lengths are integer micrometers (um).
+// Finished and rough strip sizes. Fields are integer micrometers (um), rounded from the exact sums
+// in `exact`, which are what fits are judged on.
+import { fromEighthUm, toEighthUm } from '../shared/units'
 import type { BoardStrip, CuttingBoardDesignV1, SpeciesId } from './types'
 
 export type StripGeometry = {
@@ -9,39 +11,53 @@ export type StripGeometry = {
   /** Width to set the saw to, cutting across the stock width. */
   ripWidthUm: number
   requiredStockThicknessUm: number
+  /** The same sizes in eighths of a um. */
+  exact: { roughLength: number; ripWidth: number; requiredStockThickness: number }
 }
 
-/** Inch sizes round to whole um separately, so a sum can land 1 um over the stock it fits. */
-const THICKNESS_TOLERANCE_UM = 1
-
-/** The same rounding, summed across rips or lengths: stock width and length fits get this much slack. */
-export const FIT_TOLERANCE_UM = 25
-
-export function exceedsStockThickness(requiredUm: number, stockUm: number): boolean {
-  return requiredUm - stockUm > THICKNESS_TOLERANCE_UM
+/** Adds stored values exactly: each is converted before it is summed. */
+function sumEighths(...valuesUm: number[]): number {
+  return valuesUm.reduce((sum, um) => sum + toEighthUm(um), 0)
 }
+
+const toUm = (eighths: number) => Math.round(fromEighthUm(eighths))
 
 export function finishedWidthUm({ strips }: CuttingBoardDesignV1): number {
-  return strips.reduce((sum, strip) => sum + strip.widthUm, 0)
+  return toUm(sumEighths(...strips.map((strip) => strip.widthUm)))
+}
+
+/** Width of the glued panel: every finished width plus its jointing allowance. */
+export function roughWidthUm({ strips, allowances }: CuttingBoardDesignV1): number {
+  return toUm(sumEighths(...strips.flatMap((strip) => [strip.widthUm, allowances.jointingUm])))
+}
+
+export function roughThicknessUm({ finishedThicknessUm, allowances }: CuttingBoardDesignV1): number {
+  return toUm(sumEighths(finishedThicknessUm, allowances.flatteningUm))
 }
 
 export function roughLengthUm({ finishedLengthUm, allowances }: CuttingBoardDesignV1): number {
-  return finishedLengthUm + allowances.endTrimUm
+  return toUm(sumEighths(finishedLengthUm, allowances.endTrimUm))
 }
 
 export function stripGeometry(design: CuttingBoardDesignV1, strip: BoardStrip): StripGeometry {
-  const { grain, finishedThicknessUm, allowances } = design
-  const jointedUm = strip.widthUm + allowances.jointingUm
-  const flattenedUm = finishedThicknessUm + allowances.flatteningUm
+  const { grain, finishedLengthUm, finishedThicknessUm, allowances } = design
+  const jointed = sumEighths(strip.widthUm, allowances.jointingUm)
+  const flattened = sumEighths(finishedThicknessUm, allowances.flatteningUm)
+  const exact = {
+    roughLength: sumEighths(finishedLengthUm, allowances.endTrimUm),
+    // Edge grain strips turn 90 degrees: stock thickness becomes the visible width.
+    ripWidth: grain === 'face' ? jointed : flattened,
+    requiredStockThickness: grain === 'face' ? flattened : jointed,
+  }
 
   return {
     stripId: strip.id,
     speciesId: strip.speciesId,
     finishedWidthUm: strip.widthUm,
-    roughLengthUm: roughLengthUm(design),
-    // Edge grain strips turn 90 degrees: stock thickness becomes the visible width.
-    ripWidthUm: grain === 'face' ? jointedUm : flattenedUm,
-    requiredStockThicknessUm: grain === 'face' ? flattenedUm : jointedUm,
+    roughLengthUm: toUm(exact.roughLength),
+    ripWidthUm: toUm(exact.ripWidth),
+    requiredStockThicknessUm: toUm(exact.requiredStockThickness),
+    exact,
   }
 }
 

@@ -1,4 +1,5 @@
-// Sheet-layout adapter over @chefmooon/cutlist-core. All lengths are integer micrometers (um).
+// Sheet-layout adapter over @chefmooon/cutlist-core. The package is given integer eighths of a um so
+// that exact fits stay exact; everything returned is in um (multiples of 0.125).
 import {
   optimizeSheets,
   UM_PER_INCH,
@@ -11,7 +12,7 @@ import {
   type SheetProblem,
   type VerificationError,
 } from '@chefmooon/cutlist-core'
-import { FIT_TOLERANCE_UM } from './geometry'
+import { fromEighthUm, toEighthUm } from '../shared/units'
 import type { LumberStock, RoughStrip, SpeciesLayoutInput } from './types'
 
 export type { LumberStock, RoughStrip, SpeciesLayoutInput }
@@ -51,11 +52,11 @@ export type BoardStockLayout = {
 
 function groupStrips(speciesId: string, strips: RoughStrip[]): SheetPart[] {
   const parts = new Map<string, SheetPart>()
-  for (const { lengthUm, ripWidthUm } of strips) {
-    const id = `${speciesId}:${lengthUm}x${ripWidthUm}`
+  for (const { lengthEighths, ripWidthEighths } of strips) {
+    const id = `${speciesId}:${fromEighthUm(lengthEighths)}x${fromEighthUm(ripWidthEighths)}`
     const part = parts.get(id)
     if (part) part.quantity += 1
-    else parts.set(id, { id, length: lengthUm, width: ripWidthUm, quantity: 1, grainLocked: true })
+    else parts.set(id, { id, length: lengthEighths, width: ripWidthEighths, quantity: 1, grainLocked: true })
   }
   return [...parts.values()]
 }
@@ -66,28 +67,28 @@ function syntheticPrice({ widthUm, lengthUm }: LumberStock): number {
   return Math.max(1, Math.round((widthUm * lengthUm) / (UM_PER_INCH * UM_PER_INCH)))
 }
 
-// Offcuts are cut back to the true stock size, which leaves out the fit tolerance.
-function clip({ x, y, width, height }: Rect, stock: LumberStock): Rect {
-  return { x, y, width: Math.max(0, Math.min(width, stock.widthUm - x)), height: Math.max(0, Math.min(height, stock.lengthUm - y)) }
-}
+const toUmRect = ({ x, y, width, height }: Rect): Rect =>
+  ({ x: fromEighthUm(x), y: fromEighthUm(y), width: fromEighthUm(width), height: fromEighthUm(height) })
 
-function clipTree(node: SheetCutTree, stock: LumberStock): SheetCutTree {
-  if (node.type === 'cut') return { ...node, before: clipTree(node.before, stock), after: clipTree(node.after, stock) }
-  return node.type === 'offcut' ? { ...node, rect: clip(node.rect, stock) } : node
+const toUmArea = (area: number) => fromEighthUm(fromEighthUm(area))
+
+function toUmTree(node: SheetCutTree): SheetCutTree {
+  if (node.type !== 'cut') return { ...node, rect: toUmRect(node.rect) }
+  return { ...node, at: fromEighthUm(node.at), kerf: fromEighthUm(node.kerf), before: toUmTree(node.before), after: toUmTree(node.after) }
 }
 
 // Copies fields by name so that `cost` is left behind.
-function toStockPlan({ stockId, stockCount, ownedUsed, usedArea, layout, placements, cutTree, offcuts }: SheetPlan, stock: LumberStock): StockPlan {
+function toStockPlan({ stockId, stockCount, ownedUsed, usedArea, wasteArea, layout, placements, cutTree, offcuts }: SheetPlan): StockPlan {
   return {
     stockId,
     stockCount,
     ownedUsed,
-    usedArea,
-    wasteArea: Math.max(0, stock.widthUm * stock.lengthUm - usedArea),
+    usedArea: toUmArea(usedArea),
+    wasteArea: toUmArea(wasteArea),
     layout,
-    placements,
-    cutTree: clipTree(cutTree, stock),
-    offcuts: offcuts.map((rect) => clip(rect, stock)).filter((rect) => rect.width > 0 && rect.height > 0),
+    placements: placements.map((placement) => ({ ...placement, rect: toUmRect(placement.rect) })),
+    cutTree: toUmTree(cutTree),
+    offcuts: offcuts.map(toUmRect),
   }
 }
 
@@ -99,12 +100,12 @@ export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesL
     parts,
     stock: [{
       id: speciesId,
-      length: stock.lengthUm + FIT_TOLERANCE_UM,
-      width: stock.widthUm + FIT_TOLERANCE_UM,
-      thickness: stock.thicknessUm,
+      length: toEighthUm(stock.lengthUm),
+      width: toEighthUm(stock.widthUm),
+      thickness: stock.thicknessUm === undefined ? undefined : toEighthUm(stock.thicknessUm),
       price: isPriced ? stock.priceCents! : syntheticPrice(stock),
     }],
-    kerf: kerfUm,
+    kerf: toEighthUm(kerfUm),
     // Trim comes off all four edges; end trim, jointing and flattening are already included in each strip size.
     trim: 0,
   }
@@ -116,8 +117,8 @@ export function planSpeciesLayout({ speciesId, strips, stock, kerfUm }: SpeciesL
 
   return {
     speciesId,
-    parts,
-    plans: result.plans.map((plan) => toStockPlan(plan, stock)),
+    parts: parts.map((part) => ({ ...part, length: fromEighthUm(part.length!), width: fromEighthUm(part.width!) })),
+    plans: result.plans.map(toStockPlan),
     warnings: result.warnings,
     verification: {
       valid: result.verification.valid && independent.valid,

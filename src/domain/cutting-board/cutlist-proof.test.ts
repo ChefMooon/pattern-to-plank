@@ -1,5 +1,6 @@
 import { umFromInches, verifySheetPlan } from '@chefmooon/cutlist-core'
 import { describe, expect, it, vi } from 'vitest'
+import { toEighthUm } from '../shared/units'
 import { planBoardStockLayout, type BoardStockLayout, type LumberStock, type SpeciesLayoutInput } from './cutlist-adapter'
 
 vi.mock('@chefmooon/cutlist-core', async (importOriginal) => {
@@ -67,8 +68,8 @@ function toInput(board: Board, prices: Record<string, number | null> = {}): Spec
     strips: board.strips
       .filter((strip) => strip.species === speciesId)
       .map((strip) => ({
-        lengthUm: umFromInches(board.length + END_TRIM),
-        ripWidthUm: umFromInches(board.grain === 'face' ? strip.width + JOINTING : board.thickness + FLATTENING),
+        lengthEighths: toEighthUm(umFromInches(board.length + END_TRIM)),
+        ripWidthEighths: toEighthUm(umFromInches(board.grain === 'face' ? strip.width + JOINTING : board.thickness + FLATTENING)),
       })),
   }))
 }
@@ -89,7 +90,7 @@ function expectValidLayout(layout: BoardStockLayout, species: SpeciesLayoutInput
     expect(placements.filter((placement) => placement.rotated !== false)).toEqual([])
     expect(placements).toHaveLength(species[index]!.strips.length)
     const sizes = placements.map((placement) => `${placement.rect.height}x${placement.rect.width}`)
-    expect(sizes.sort()).toEqual(species[index]!.strips.map((strip) => `${strip.lengthUm}x${strip.ripWidthUm}`).sort())
+    expect(sizes.sort()).toEqual(species[index]!.strips.map((strip) => `${strip.lengthEighths / 8}x${strip.ripWidthEighths / 8}`).sort())
   }
 }
 
@@ -181,8 +182,8 @@ describe('cutlist proof', () => {
   })
 
   it.each([
-    ['wider than the stock, though it would fit rotated', { lengthUm: umFromInches(5), ripWidthUm: umFromInches(8) }],
-    ['longer than the stock', { lengthUm: umFromInches(50), ripWidthUm: umFromInches(2) }],
+    ['wider than the stock, though it would fit rotated', { lengthEighths: toEighthUm(umFromInches(5)), ripWidthEighths: toEighthUm(umFromInches(8)) }],
+    ['longer than the stock', { lengthEighths: toEighthUm(umFromInches(50)), ripWidthEighths: toEighthUm(umFromInches(2)) }],
   ])('F: rejects a strip %s', (_name, strip) => {
     const [walnut] = toInput(boardA)
     const layout = plan([{ ...walnut!, strips: [strip] }])

@@ -16,6 +16,26 @@ const NBSP = '\u00A0'
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
 
+/** Exact fit arithmetic works in eighths of a um, where 1/64" is a whole number. */
+const EIGHTHS_PER_UM = 8
+const SIXTY_FOURTH_EIGHTHS = (UM_PER_INCH * EIGHTHS_PER_UM) / 64
+
+/**
+ * The size a stored um value stands for, in integer eighths of a um. A value within 0.5 um of a
+ * 1/64" multiple is that multiple, rounded when it was stored; anything else (metric) is exact.
+ * Convert each stored value before adding them up, never a sum.
+ */
+export function toEighthUm(um: number): number {
+  const eighths = um * EIGHTHS_PER_UM
+  const inchSize = Math.round(eighths / SIXTY_FOURTH_EIGHTHS) * SIXTY_FOURTH_EIGHTHS
+  return Math.abs(inchSize - eighths) <= EIGHTHS_PER_UM / 2 ? inchSize : eighths
+}
+
+/** Back to um, without rounding: multiples of 0.125 um. */
+export function fromEighthUm(eighths: number): number {
+  return eighths / EIGHTHS_PER_UM
+}
+
 function formatInches(um: number): { text: string; displayedUm: number } {
   const thirtySeconds = Math.round((um / UM_PER_INCH) * 32)
   const isOddThirtySecond = thirtySeconds % 2 !== 0 && Math.abs(um - (thirtySeconds * UM_PER_INCH) / 32) <= 1

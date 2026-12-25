@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { ALLOWANCE_INFO, DEFAULT_ALLOWANCES } from '../shared/allowances'
 import { DEFAULT_STOCK, SPECIES } from '../shared/species'
 import { formatMeasurement, umFromInches, umFromMillimeters } from '../shared/units'
-import { exceedsStockThickness } from './geometry'
 import { generateBoardRecipe } from './recipe'
 import type { CuttingBoardDesignV1, SpeciesId, SpeciesStock } from './types'
 import { validateBoard } from './validation'
@@ -88,7 +87,7 @@ describe('worked example 1: inches, face grain', () => {
     expect(recipe.summary).toMatchObject({
       finishedWidthUm: 279_400,
       roughLengthUm: 482_600,
-      roughWidthUm: 279_400 + 6 * 1588,
+      roughWidthUm: 288_925,
       roughThicknessUm: 34_925,
       stripCount: 6,
     })
@@ -202,7 +201,7 @@ describe('stock thickness', () => {
 
   it('allows a 1 7/16" edge grain strip on 1 1/2" stock', () => {
     const recipe = edge(1 + 7 / 16)
-    expect(recipe.stripList[0]!.requiredStockThicknessUm).toBe(38_101)
+    expect(recipe.stripList[0]!.requiredStockThicknessUm).toBe(38_100)
     expect(recipe.errors).toEqual([])
     expect(recipe.buildable).toBe(true)
   })
@@ -212,17 +211,12 @@ describe('stock thickness', () => {
   })
 
   it.each([
-    [34_926, true],
-    [34_927, false],
-  ])('applies the 1 um tolerance in face grain: %i um thick', (finishedThicknessUm, buildable) => {
+    [34_925, true],
+    [34_926, false],
+  ])('allows no overage in face grain: %i um thick', (finishedThicknessUm, buildable) => {
     const recipe = generateBoardRecipe(makeDesign([['walnut', 50_800]], { finishedThicknessUm }))
     expect(recipe.stripList[0]!.requiredStockThicknessUm).toBe(finishedThicknessUm + 3175)
     expect(recipe.buildable).toBe(buildable)
-  })
-
-  it('tolerates exactly 1 um', () => {
-    expect(exceedsStockThickness(38_101, 38_100)).toBe(false)
-    expect(exceedsStockThickness(38_102, 38_100)).toBe(true)
   })
 
   it('says how to fix a face grain board that is too thick for its stock', () => {

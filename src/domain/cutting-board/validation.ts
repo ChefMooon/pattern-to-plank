@@ -1,9 +1,9 @@
 // Buildability checks. Errors block the recipe; warnings are safety and pricing notices.
 import { ALLOWANCE_INFO } from '../shared/allowances'
 import { speciesName } from '../shared/species'
-import { formatMeasurement, umFromInches } from '../shared/units'
+import { formatMeasurement, toEighthUm, umFromInches } from '../shared/units'
 import { planBoardStockLayout, type BoardStockLayout } from './cutlist-adapter'
-import { boardGeometry, exceedsStockThickness, FIT_TOLERANCE_UM, roughLengthUm, type StripGeometry } from './geometry'
+import { boardGeometry, roughLengthUm, type StripGeometry } from './geometry'
 import type { CuttingBoardDesignV1, SpeciesId, SpeciesStock } from './types'
 
 export type ValidationCode =
@@ -93,7 +93,7 @@ function stockIssues(design: CuttingBoardDesignV1, speciesId: SpeciesId, strips:
 
   const issues: ValidationIssue[] = []
   const stripIds = strips.map((strip) => strip.stripId)
-  const thick = strips.filter((strip) => exceedsStockThickness(strip.requiredStockThicknessUm, stock.thicknessUm))
+  const thick = strips.filter((strip) => strip.exact.requiredStockThickness > toEighthUm(stock.thicknessUm))
 
   if (design.grain === 'face') {
     if (thick.length) {
@@ -113,8 +113,8 @@ function stockIssues(design: CuttingBoardDesignV1, speciesId: SpeciesId, strips:
     }
   }
 
-  const { roughLengthUm: lengthUm } = strips[0]!
-  if (lengthUm > stock.lengthUm + FIT_TOLERANCE_UM) {
+  const { roughLengthUm: lengthUm, exact } = strips[0]!
+  if (exact.roughLength > toEighthUm(stock.lengthUm)) {
     issues.push(error(
       'strip-too-long',
       `Rough strips are ${size(lengthUm)} long, but ${name} stock is ${size(stock.lengthUm)} long. Shorten the board or use longer ${name} stock.`,
@@ -122,7 +122,7 @@ function stockIssues(design: CuttingBoardDesignV1, speciesId: SpeciesId, strips:
     ))
   }
 
-  const wide = strips.filter((strip) => strip.ripWidthUm > stock.widthUm + FIT_TOLERANCE_UM)
+  const wide = strips.filter((strip) => strip.exact.ripWidth > toEighthUm(stock.widthUm))
   if (design.grain === 'face') {
     for (const strip of wide) {
       issues.push(error(
@@ -197,7 +197,7 @@ export function validateBoard(design: CuttingBoardDesignV1): BoardValidation {
       stock: stockFor(design, speciesId)!,
       strips: strips
         .filter((strip) => strip.speciesId === speciesId)
-        .map((strip) => ({ lengthUm: strip.roughLengthUm, ripWidthUm: strip.ripWidthUm })),
+        .map(({ exact }) => ({ lengthEighths: exact.roughLength, ripWidthEighths: exact.ripWidth })),
     })),
   })
 

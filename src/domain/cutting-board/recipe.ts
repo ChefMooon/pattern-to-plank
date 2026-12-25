@@ -3,7 +3,7 @@ import { UM_PER_INCH } from '@chefmooon/cutlist-core'
 import { speciesName } from '../shared/species'
 import { formatMeasurement } from '../shared/units'
 import type { SpeciesLayout } from './cutlist-adapter'
-import { boardGeometry, finishedWidthUm, roughLengthUm, type StripGeometry } from './geometry'
+import { boardGeometry, finishedWidthUm, roughLengthUm, roughThicknessUm, roughWidthUm, type StripGeometry } from './geometry'
 import type { CuttingBoardDesignV1, GrainMode, SpeciesId, SpeciesStock, UnitSystem } from './types'
 import { stockFor, usedSpeciesIds, validateBoard, type ValidationIssue } from './validation'
 
@@ -147,8 +147,8 @@ export function generateBoardRecipe(design: CuttingBoardDesignV1): BoardRecipeRe
     finishedWidthUm: widthUm,
     finishedThicknessUm: design.finishedThicknessUm,
     roughLengthUm: roughLengthUm(design),
-    roughWidthUm: widthUm + design.strips.length * design.allowances.jointingUm,
-    roughThicknessUm: design.finishedThicknessUm + design.allowances.flatteningUm,
+    roughWidthUm: roughWidthUm(design),
+    roughThicknessUm: roughThicknessUm(design),
     stripCount: design.strips.length,
     boardsRequired: plan ? plan.species.reduce((sum, species) => sum + species.plans.length, 0) : null,
     estimatedCostCents: plan?.estimatedCostCents ?? null,
