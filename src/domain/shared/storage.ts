@@ -15,7 +15,8 @@ export type DesignLibrary = {
 }
 
 export type LockedLibrary =
-  | { status: 'corrupt'; raw: string; reason: string }
+  /** `unavailable` means the storage itself cannot be read, so nothing is known about what it holds. */
+  | { status: 'corrupt'; raw: string; reason: string; unavailable?: true }
   | { status: 'newer-version'; raw: string; foundVersion: number }
 
 export type LoadResult = { status: 'empty' } | { status: 'ok'; library: DesignLibrary } | LockedLibrary
@@ -98,7 +99,7 @@ export function loadLibrary(storage: Pick<Storage, 'getItem'>): LoadResult {
   try {
     raw = storage.getItem(STORAGE_KEY)
   } catch {
-    return { status: 'corrupt', raw: '', reason: 'Saved designs could not be read from this device.' }
+    return { status: 'corrupt', raw: '', reason: 'Saved designs could not be read from this device.', unavailable: true }
   }
   if (raw === null) return { status: 'empty' }
 

@@ -71,6 +71,36 @@
 .inspector__note { margin-top: var(--space-3); color: var(--muted-foreground); font-size: 0.8125rem; }
 .inspector__stock { display: grid; gap: var(--space-4); }
 
+.editor__intro { display: grid; width: 100%; max-width: 40rem; gap: var(--space-4); margin-inline: auto; padding: var(--space-4); }
+.recovery { display: grid; gap: var(--space-3); }
+
+.starter { display: grid; justify-items: start; gap: var(--space-3); }
+.starter__list { display: grid; width: 100%; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.starter__option { display: grid; width: 100%; gap: var(--space-2); border: 1px solid var(--border-control); border-radius: var(--radius); background: var(--surface); color: var(--foreground); padding: var(--space-3); font: inherit; font-size: 0.875rem; text-align: start; cursor: pointer; transition: background-color 120ms ease; }
+@media (hover: hover) { .starter__option:hover { background: var(--surface-hover); } }
+@media (prefers-reduced-motion: reduce) { .starter__option { transition: none; } }
+.starter__name { font-weight: 600; }
+.starter__species, .starter__facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.starter__wood { display: inline-flex; align-items: center; gap: var(--space-1); }
+.starter__swatch { width: 0.875rem; height: 0.875rem; flex: none; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+
+.designs, .designs__section, .designs__item, .designs__rename { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.designs { gap: var(--space-6); }
+.designs h3 { font-size: 1rem; }
+.designs h4 { min-width: 0; font-size: 0.9375rem; }
+.designs__status { color: var(--text-secondary); font-size: 0.875rem; }
+/* Kept in the tree while empty, so the first message is announced, without taking a gap. */
+.designs__status:empty { position: absolute; }
+.designs__list { margin: 0; padding: 0; list-style: none; }
+.designs__item { border-top: 1px solid var(--border); padding-block: var(--space-3); }
+.designs__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.designs__facts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--muted-foreground); font-size: 0.8125rem; }
+.designs__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* Open on its own row, then two pairs, so no action is left alone on a line. */
+.designs__row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.designs__row-actions > :first-child { grid-column: 1 / -1; }
+.designs__question { width: 100%; font-weight: 600; }
+
 @media (max-width: 1024px) {
   .editor__workspace { grid-template-columns: minmax(0, 1fr); }
   .inspector { border-top: 1px solid var(--border); border-left: 0; }
@@ -79,6 +109,7 @@
   .inspector__fields { grid-template-columns: minmax(0, 1fr); }
   .editor__bench { padding: var(--space-3); }
   .editor__size { font-size: 0.8125rem; }
+  .designs__row-actions { grid-template-columns: minmax(0, 1fr); }
   /* The handle sits past the board's edge, partly in the bench padding, clear of the labels. Its touch target stays 48px by 28px. */
   .drawing { padding-right: var(--space-3); }
   .strip__resize { left: 100%; width: 1.5rem; transform: translateY(50%); }

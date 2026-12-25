@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
 import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
 import { STORAGE_KEY } from '@/domain/shared/storage'
 import { BoardEditorPage } from './board-editor-page'
@@ -60,15 +61,22 @@ const grip = (number: number) => list().querySelectorAll<HTMLElement>('.strip__g
 // The starter board is 9 edge-grain strips, 18" long: 1 1/2" walnut first, then 1 1/4" maple.
 const WALNUT_UM = 38_100
 
-beforeEach(() => localStorage.clear())
+// An empty device opens on the starter picker, so the prep board is saved ahead of each test.
+let seeded = ''
+beforeEach(() => {
+  localStorage.clear()
+  const design = EXAMPLE_BOARDS[0].create()
+  seeded = JSON.stringify({ schemaVersion: 1, activeDesignId: design.id, designs: [design] })
+  localStorage.setItem(STORAGE_KEY, seeded)
+})
 afterEach(() => vi.restoreAllMocks())
 
 describe('strip editing', () => {
-  it('saves nothing until the first edit', () => {
+  it('writes nothing until the first edit', () => {
     open()
     expect(screen.getByRole('heading', { level: 1, name: 'Walnut & Maple Prep Board' })).toBeInTheDocument()
     expect(stripButtons()).toHaveLength(9)
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(seeded)
   })
 
   it('adds, duplicates, mirrors and deletes strips, and keeps the edits across a remount', async () => {
@@ -107,7 +115,7 @@ describe('strip editing', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(stripButtons()[2]).toHaveAttribute('aria-pressed', 'true')
     expect(document.activeElement).toBe(stripButtons()[2])
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(seeded)
 
     await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
     expect(species().slice(0, 3)).toEqual(['walnut', 'cherry', 'maple'])
@@ -229,7 +237,7 @@ describe('typed sizes and units', () => {
     expect(widthField()).toHaveValue('wide')
     expect(widthField()).toHaveAttribute('aria-invalid', 'true')
     expect(widthField()).toHaveAccessibleDescription('Enter a number or a fraction, like 1.5 or 1 3/8.')
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(seeded)
 
     await user.click(button('+ 1/8"'))
     expect(widthField()).not.toHaveAttribute('aria-invalid')
@@ -294,7 +302,7 @@ describe('pointer drags', () => {
     fireEvent.pointerDown(resizeHandle(), { ...pointer, clientY: 100 })
     for (const clientY of [101, 102, 103]) fireEvent.pointerMove(resizeHandle(), { ...pointer, clientY })
     expect(stripText(1)).toContain('1\u00A03/4"')
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(seeded)
 
     fireEvent.pointerUp(resizeHandle(), { ...pointer, clientY: 103 })
     expect(widths()[0]).toBe(44_450)
@@ -344,7 +352,7 @@ describe('pointer drags', () => {
     expect(stripText(1)).toContain('1\u00A01/2"')
     fireEvent.pointerUp(resizeHandle(), { ...pointer, clientY: 110 })
     expect(button('Undo')).toBeDisabled()
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(seeded)
   })
 
   it('drops a preview when the editor unmounts mid-drag', () => {
@@ -400,9 +408,10 @@ describe('saving', () => {
   it('leaves unreadable saved data untouched', async () => {
     localStorage.setItem(STORAGE_KEY, '{not json')
     const { user } = open()
+    await user.click(button('Start temporary session'))
     await user.click(button('Add strip'))
 
     expect(localStorage.getItem(STORAGE_KEY)).toBe('{not json')
-    expect(screen.queryByRole('button', { name: /reset/i })).not.toBeInTheDocument()
+    expect(screen.getByText('Temporary session: changes are not saved')).toBeInTheDocument()
   })
 })
