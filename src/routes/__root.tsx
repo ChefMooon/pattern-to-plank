@@ -1,5 +1,6 @@
 import { createRootRoute, HeadContent, Outlet, useRouterState } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
+import { useEffect, useRef } from 'react'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
 import { BoardStoreProvider } from '@/features/cutting-board/board-store'
@@ -17,7 +18,17 @@ export const Route = createRootRoute({
 // eslint-disable-next-line react-refresh/only-export-components
 function RootLayout() {
   // The designer uses the full width; other pages keep the centered column.
+  const pathname = useRouterState({ select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname })
   const isWorkspace = useRouterState({ select: (state) => state.location.pathname === '/' })
+
+  // A link inside a page goes away with it. Focus then moves to the new page instead of being lost.
+  const mainRef = useRef<HTMLElement>(null)
+  const lastPathname = useRef(pathname)
+  useEffect(() => {
+    if (lastPathname.current === pathname) return
+    lastPathname.current = pathname
+    if (document.activeElement === document.body) mainRef.current?.focus({ preventScroll: true })
+  }, [pathname])
 
   return (
     <div className="app-shell">
@@ -26,7 +37,7 @@ function RootLayout() {
         Skip to main content
       </a>
       <SiteHeader />
-      <main id="main-content" tabIndex={-1} className={isWorkspace ? 'page-content page-content--workspace' : 'page-content'}>
+      <main ref={mainRef} id="main-content" tabIndex={-1} className={isWorkspace ? 'page-content page-content--workspace' : 'page-content'}>
         <BoardStoreProvider>
           <Outlet />
         </BoardStoreProvider>
