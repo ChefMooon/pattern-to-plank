@@ -60,7 +60,7 @@ export type BoardCanvasProps = {
 }
 
 export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToken, onSelect, onFocusStrip, onMove, onStep, onDelete, onAdd }: BoardCanvasProps) {
-  const { design: committed, previewDesign: design, previewChange, commitPreview, cancelPreview, announce } = useBoardStore()
+  const { design: committed, previewDesign: design, previewChange, commitPreview, cancelPreview, announce, holdSync, releaseSync } = useBoardStore()
   const { strips, unit, finishedLengthUm } = design
   const widthUm = finishedWidthUm(design)
 
@@ -80,8 +80,17 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
     updateDrag(null)
   }
 
-  // While dragging, Escape cancels and no other key reaches the editor.
+  // Changes from other tabs wait until the drag is over.
   const dragging = drag !== null
+  const sync = useRef({ holdSync, releaseSync })
+  useEffect(() => {
+    if (!dragging) return
+    const { holdSync, releaseSync } = sync.current
+    holdSync()
+    return releaseSync
+  }, [dragging])
+
+  // While dragging, Escape cancels and no other key reaches the editor.
   useEffect(() => {
     if (!dragging) return
     const onKeyDown = (event: globalThis.KeyboardEvent) => {

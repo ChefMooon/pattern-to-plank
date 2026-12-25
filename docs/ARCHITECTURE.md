@@ -101,9 +101,12 @@ as it is, and the converted values are then added and compared with no
 tolerance. `cutlist-core` receives the same integers. Rounding is for display
 only, and a size shown rounded is marked with `≈`.
 
-Reading never writes. A change to a design saves the library, after checking that
-the data on the device is still readable and that the library could be loaded
-again. A failed save, such as full storage, is reported on screen. Undo history
+Reading never writes. A change to a design re-reads the library, applies only that
+change and saves, after checking that the data on the device is still readable and
+that the library could be loaded again. Open tabs follow each other through the
+`storage` event: an open design changed elsewhere is taken in and its undo history
+cleared, once any drag has ended, and one deleted elsewhere stays open and is
+saved again by its next change. A failed save, such as full storage, is reported on screen. Undo history
 keeps up to 50 steps for the open design, is not saved, and starts again when
 another design is opened.
 
@@ -186,8 +189,8 @@ numbered ADRs.
 ## 9. Known gaps
 
 There is no offcut inventory, end-grain design or chosen deployment target yet.
-Each species has one stock board size per design. Open tabs do not sync with each
-other: each saves its own copy of the library, so the last save wins. Printing on
+Each species has one stock board size per design. When two tabs change the same
+design, the last write wins. Printing on
 paper and dragging on a physical touch device are checked by hand.
 
 Monitoring, rollback automation, hosting ownership, custom environment

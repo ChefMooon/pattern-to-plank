@@ -107,7 +107,7 @@ function RecoveryNotice({ onStart }: {
 }
 
 export function BoardEditorPage() {
-  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, updateDesign, undo, redo, announce } = useBoardStore()
+  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, deletedElsewhere, updateDesign, undo, redo, announce } = useBoardStore()
   const { strips, unit, grain } = design
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -118,7 +118,8 @@ export function BoardEditorPage() {
   const [designsOpen, setDesignsOpen] = useState(false)
   const [temporary, setTemporary] = useState(false)
   const blocked = recovery !== null && !temporary
-  const picking = !recovery && savedDesigns.length === 0
+  // A design deleted in another tab stays on screen rather than giving way to the picker.
+  const picking = !recovery && savedDesigns.length === 0 && !deletedElsewhere
 
   // The control that changes the screen or resets the data goes with it, so focus moves to the heading.
   const headingRef = useRef<HTMLHeadingElement>(null)

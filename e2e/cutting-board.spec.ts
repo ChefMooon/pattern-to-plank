@@ -281,21 +281,27 @@ test.describe('touch', () => {
     for (let step = 1; step <= steps; step++) {
       const at = { x: from.x + ((to.x - from.x) * step) / steps, y: from.y + ((to.y - from.y) * step) / steps }
       await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] })
+      // Paced by frames, as a finger is; moves sent all at once read as a fling.
+      await painted(page)
     }
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await session.detach()
   }
 
   const scrollY = (page: Page) => page.evaluate(() => window.scrollY)
+  /** Waits until a scroll has been painted, so touches land on what is on screen. */
+  const painted = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
   test('dragging the handles edits the board without scrolling the page', async ({ page }) => {
     await startExample(page, PREP)
     await strips(page).first().scrollIntoViewIfNeeded()
+    await painted(page)
     const start = await scrollY(page)
 
     const grip = await centre(strips(page).nth(0).locator('.strip__grip'))
-    const third = await centre(strips(page).nth(2))
-    await swipe(page, grip, { x: grip.x, y: third.y + 3 })
+    const third = (await strips(page).nth(2).boundingBox())!
+    // Well inside the lower half of the third strip, which drops below it.
+    await swipe(page, grip, { x: grip.x, y: third.y + third.height * 0.8 })
     await expect(stripNames(page)).toHaveText(['Hard Maple', 'American Cherry', 'Black Walnut', ...PREP_ORDER.slice(3)])
     expect(await scrollY(page)).toBe(start)
     await undoButton(page).tap()
@@ -303,9 +309,10 @@ test.describe('touch', () => {
 
     await stripButton(page, 1).tap()
     await strips(page).nth(1).scrollIntoViewIfNeeded()
+    await painted(page)
     const beforeResize = await scrollY(page)
     const handle = await centre(strips(page).nth(1).locator('.strip__resize'))
-    await swipe(page, handle, { x: handle.x, y: handle.y + await prepPixels(page, 0.25) })
+    await swipe(page, handle, { x: handle.x, y: handle.y + await prepPixels(page, 0.27) })
     await expect(stripWidths(page).nth(1)).toHaveText('1 1/2"')
     expect(await scrollY(page)).toBe(beforeResize)
   })
@@ -321,4 +328,25 @@ test.describe('touch', () => {
     await expect(stripNames(page)).toHaveText(PREP_ORDER)
     await expect(undoButton(page)).toBeDisabled()
   })
+})
+
+test('two open tabs share saved designs without overwriting each other', async ({ page, context }) => {
+  await startExample(page, PREP)
+  const other = await context.newPage()
+  await other.goto('/')
+  await expect(other.getByRole('heading', { level: 1, name: PREP })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('dialog', { name: 'Designs' }).getByRole('button', { name: 'Duplicate' }).click()
+
+  await stripButton(other, 0).focus()
+  await other.keyboard.press('+')
+  await expect(stripWidths(other).nth(0)).toHaveText('1 5/8"')
+  const library = JSON.parse((await saved(other))!)
+  expect(library.designs.map((design: { name: string }) => design.name)).toEqual([PREP, `${PREP} (copy)`])
+
+  // The first tab shows the change made in the second without a reload.
+  await page.keyboard.press('Escape')
+  await expect(stripWidths(page).nth(0)).toHaveText('1 5/8"')
+  await expect(undoButton(page)).toBeDisabled()
 })

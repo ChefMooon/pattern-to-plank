@@ -422,3 +422,32 @@ describe('saving', () => {
     expect(screen.getByText('Temporary session: changes are not saved')).toBeInTheDocument()
   })
 })
+
+describe('changes from another tab', () => {
+  /** What another tab does: writes the library, which the browser reports to this one. */
+  function writeElsewhere(designs: CuttingBoardDesignV1[]) {
+    const text = JSON.stringify({ schemaVersion: 1, activeDesignId: designs[0]?.id ?? null, designs })
+    localStorage.setItem(STORAGE_KEY, text)
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY })))
+  }
+
+  it('waits for a reorder drag to end', () => {
+    mockLayout()
+    open()
+    const design = saved()
+
+    fireEvent.pointerDown(grip(1), { ...pointer, clientY: 10 })
+    writeElsewhere([{ ...design, strips: design.strips.slice(0, 2), updatedAt: '2030-01-01T00:00:00.000Z' }])
+    expect(stripButtons()).toHaveLength(9)
+
+    fireEvent.pointerUp(grip(1), { ...pointer, clientY: 10 })
+    expect(stripButtons()).toHaveLength(2)
+  })
+
+  it('keeps a design deleted elsewhere on screen instead of the starter picker', () => {
+    open()
+    writeElsewhere([])
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Walnut & Maple Prep Board')
+    expect(stripButtons()).toHaveLength(9)
+  })
+})

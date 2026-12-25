@@ -13,6 +13,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Buildability checks that say why a board cannot be built and withhold its build plan until it is fixed.
 - A printable Recipe page with the strip list, material needed, stock layouts and build steps.
 - Three example boards and a blank start, with several designs saved on the device that can be renamed, duplicated, deleted, exported and imported as JSON.
+- Open tabs share saved designs, so saving in one tab keeps the designs added or changed in another.
 - Saved data that is damaged or made by a newer version is left untouched, with a backup download and a confirmed reset.
 
 ### Changed

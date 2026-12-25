@@ -163,6 +163,19 @@ export function parseDesignImport(jsonText: string): ImportResult {
   return design ? { ok: true, design } : fail('This design file is missing information or has invalid values. Export it again and retry.')
 }
 
+/** Designs added or changed by id, or null for a deleted one. */
+export type DesignChanges = ReadonlyMap<string, CuttingBoardDesignV1 | null>
+
+/** Applies changes to a library. Designs the changes do not name stay as they are. */
+export function mergeLibrary(base: DesignLibrary, changes: DesignChanges, activeDesignId: string | null): DesignLibrary {
+  const merged = new Map(base.designs.map((design) => [design.id, design]))
+  for (const [id, design] of changes) {
+    if (design) merged.set(id, design)
+    else merged.delete(id)
+  }
+  return { ...base, activeDesignId: activeDesignId !== null && merged.has(activeDesignId) ? activeDesignId : null, designs: [...merged.values()] }
+}
+
 /** Appends the design, under a new id if its own is taken. Existing designs are never replaced. */
 export function mergeImportedDesign(library: DesignLibrary, design: CuttingBoardDesignV1): { library: DesignLibrary; design: CuttingBoardDesignV1 } {
   const taken = library.designs.some((existing) => existing.id === design.id)
