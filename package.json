@@ -1,7 +1,13 @@
 {
   "name": "pattern-to-plank",
+  "description": "Private, account-free web app for hobby woodworkers to design cutting boards and print their build plan.",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ChefMooon/pattern-to-plank.git"
+  },
   "type": "module",
   "engines": {
     "node": "^24.0.0"

@@ -38,12 +38,12 @@ test('the header brand links home from another page and is never marked current'
   await expect(brand).not.toHaveAttribute('aria-current')
 })
 
-test('Components is left out of the navigation but its address still works', async ({ page }) => {
+test('Components is not in navigation and its route is not found', async ({ page }) => {
   await page.goto('/')
   const navigation = page.getByRole('navigation', { name: 'Main navigation' })
   await expect(navigation.getByRole('link')).toHaveText(['Designer', 'Recipe', 'Updates', 'About'])
   await page.goto('/components')
-  await expect(page.getByRole('heading', { level: 1, name: 'Component showcase' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {

@@ -25,3 +25,11 @@ dist-ssr
 
 /test-results/
 /playwright-report/
+
+# Local planning and build caches
+docs/plans/
+.tanstack/
+
+# Environment files
+.env
+.env.*
