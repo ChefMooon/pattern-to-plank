@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
-- Set up the Pattern to Plank project: a client-rendered React app with an About page, a component showcase, and light and dark themes.
+- Set up the Pattern to Plank project: a client-rendered React app with an About page and light and dark themes.
 - Cutting board designer on the home page for face-grain and edge-grain strip boards: drag strips to reorder and resize them with a mouse or touch, edit by keyboard, type exact sizes in inches or millimetres, and undo a drag in one step.
 - Visible, editable saw kerf, jointing, flattening and end trim allowances, and one lumber stock size per species with an optional price.
 - Buildability checks that say why a board cannot be built and withhold its build plan until it is fixed.
@@ -20,7 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - Adopted the Bench Slate visual design for the light and dark themes. Printed pages are black on white in either theme.
-- The header links home from the app name and stays within two rows on a phone. The component showcase is no longer in the navigation; its address still works.
+- The header links home from the app name and stays within two rows on a phone. The obsolete template component showcase and its /components route were removed.
 - On touch screens every strip on the board is tall enough for a finger, next to a small picture of the board to scale. On a phone the selected strip's controls stay at the bottom of the screen; on tablets and phones held sideways they sit beside the board.
 - Buttons, links and fields are about 44px on touch screens, and dragging a strip to the edge of the screen scrolls the board.
 - The recipe's tables fit a phone without sideways scrolling.
