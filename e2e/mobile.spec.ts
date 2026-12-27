@@ -39,7 +39,8 @@ for (const [width, height] of [[320, 640], [375, 667], [390, 844], [768, 1024], 
 
     test('every page fits, with targets big enough for a finger', async ({ page }) => {
       await page.goto('/')
-      await expect(page.getByRole('heading', { level: 1, name: 'Start a new board' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Design a cutting board and print the shop plan' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 2, name: 'Start a new board' })).toBeVisible()
       expect(await targetProblems(page)).toEqual([])
       await startPrep(page)
       await page.getByText('Allowances', { exact: true }).tap()

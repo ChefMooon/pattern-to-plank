@@ -2,7 +2,7 @@
 // the screen and for black-and-white paper.
 import { Printer, Warning } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,9 +11,10 @@ import { generateBoardRecipe, type BoardRecipeResult } from '@/domain/cutting-bo
 import type { UnitSystem } from '@/domain/cutting-board/types'
 import { ALLOWANCE_INFO } from '@/domain/shared/allowances'
 import type { LockedLibrary } from '@/domain/shared/storage'
-import { formatMeasurement, fromEighthUm } from '@/domain/shared/units'
+import { formatMeasurement } from '@/domain/shared/units'
 import { useBoardStore } from './board-store'
-import { StockLayoutSvg, type StripGroup } from './stock-layout-svg'
+import { StockLayoutSvg } from './stock-layout-svg'
+import { stripGroups } from './strip-groups'
 import './recipe.css'
 
 const UNITS: [UnitSystem, string][] = [['in', 'Units set to inches.'], ['mm', 'Units set to millimetres.']]
@@ -41,31 +42,6 @@ function RecoveryWarning({ recovery }: { recovery: LockedLibrary }) {
       </p>
     </Alert>
   )
-}
-
-/** Letters the strip groups of each species, A onwards, in the order the layout lists them. */
-function stripGroups({ stockLayouts, stripList }: BoardRecipeResult): Map<string, StripGroup[]> {
-  let next = 0
-  return new Map(stockLayouts.map((layout) => [
-    layout.speciesId,
-    layout.parts.map((part) => ({
-      partId: part.id,
-      // At most one group per strip; past Z the letters run on into AA, AB and so on.
-      letter: groupLetter(next++),
-      widthUm: part.width,
-      lengthUm: part.length!,
-      numbers: stripList
-        .filter((strip) =>
-          strip.speciesId === layout.speciesId
-          && strip.millThicknessUm === part.millThicknessUm
-          && fromEighthUm(strip.exact.ripWidth) === part.width)
-        .map((strip) => strip.number),
-    })),
-  ]))
-}
-
-function groupLetter(index: number): string {
-  return (index >= 26 ? groupLetter(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + (index % 26))
 }
 
 function Recipe({ recipe }: { recipe: BoardRecipeResult }) {
@@ -229,19 +205,17 @@ function Recipe({ recipe }: { recipe: BoardRecipeResult }) {
 }
 
 export function RecipePage() {
-  const { design, recipe: storeRecipe, savedDesigns, recovery, saveError, announcement, updateDesign, announce } = useBoardStore()
+  const { design, recipe: storeRecipe, savedDesigns, recovery, saveError, announcement, deletedElsewhere, startUnit, setStartUnit, updateDesign } = useBoardStore()
 
   // With nothing saved, changing the design would save the board and remove the Designer's first-open
-  // picker, so the unit is then kept here.
+  // picker, so the unit stays in the session.
   const saved = savedDesigns.length > 0
-  const [localUnit, setLocalUnit] = useState<UnitSystem | null>(null)
-  const unit = saved ? design.unit : (localUnit ?? design.unit)
+  const unit = saved ? design.unit : (startUnit ?? design.unit)
   const recipe = useMemo(() => (unit === design.unit ? storeRecipe : generateBoardRecipe({ ...design, unit })), [design, unit, storeRecipe])
 
   function setUnit(value: UnitSystem, message: string) {
     if (saved) return updateDesign({ ...design, unit: value }, message)
-    setLocalUnit(value)
-    announce(message)
+    setStartUnit(value, message)
   }
 
   return (
@@ -264,6 +238,11 @@ export function RecipePage() {
 
       {recovery && <RecoveryWarning recovery={recovery} />}
       {saveError && <Alert variant="error" role="alert">{saveError}</Alert>}
+      {!recovery && !deletedElsewhere && savedDesigns.length === 0 && (
+        <Alert className="recipe__sample">
+          This is a sample recipe and nothing is saved yet. <Link to="/">Pick your starting board</Link>
+        </Alert>
+      )}
 
       <h1>{design.name}</h1>
 

@@ -11,9 +11,10 @@ export const Route = createFileRoute('/about')({
   component: () => (
     <div className="page-copy page-copy--narrow">
       <h1>About</h1>
-      <p className="lead">Pattern to Plank is a private, account-free web app for hobby woodworkers: design a face or edge grain cutting board and get the plan to build it.</p>
-      <p>It is in early development: offcut-first and end grain are not built yet. Your data stays on your device.</p>
-      <div><ButtonLink variant="outline" to="/">Back home</ButtonLink></div>
+      <p className="lead">Design cutting boards and print the shop plan. No account; designs stay in this browser, and you can export them.</p>
+      <p>Edit face or edge grain strips in inches or mm, count kerf, jointing, flattening and trim, and print a shop recipe.</p>
+      <p>In early development. Planned, not built yet: end grain and offcut inventory.</p>
+      <div><ButtonLink variant="outline" to="/">Open Designer</ButtonLink></div>
     </div>
   ),
 })

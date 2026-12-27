@@ -58,7 +58,7 @@
   @page { margin: 12mm; }
   /* Header, skip link, footer and devtools are all siblings of the main content. */
   .app-shell:has(.recipe) { min-height: 0; }
-  .app-shell:has(.recipe) > :not(main), .recipe-toolbar, .recipe__return { display: none !important; }
+  .app-shell:has(.recipe) > :not(main), .recipe-toolbar, .recipe__sample, .recipe__return { display: none !important; }
   body:has(.recipe) { min-height: 0; }
   .page-content:has(.recipe) { width: 100%; padding: 0; }
   .recipe { gap: var(--space-4); }

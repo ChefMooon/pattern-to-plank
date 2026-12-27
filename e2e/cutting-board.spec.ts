@@ -33,7 +33,8 @@ async function prepPixels(page: Page, inches: number) {
 
 test('first open offers the starter picker, and the picked board persists across a reload', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Start a new board' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Design a cutting board and print the shop plan' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Start a new board' })).toBeVisible()
   expect(await saved(page)).toBeNull()
 
   await page.getByRole('button', { name: PREP }).click()
@@ -455,4 +456,22 @@ test('two open tabs share saved designs without overwriting each other', async (
   await page.keyboard.press('Escape')
   await expect(stripWidths(page).nth(0)).toHaveText('1 5/8"')
   await expect(undoButton(page)).toBeDisabled()
+})
+
+test('at 320px the drawing scrolls inside its region while the page does not, and Preview sample recipe opens /recipe without saving', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  const preview = page.getByRole('region', { name: 'What the shop recipe includes' })
+  await expect(preview).toBeVisible()
+  expect(await fitsWidth(page)).toBe(true)
+
+  const scrollRegion = preview.locator('.recipe__scroll')
+  const overflows = await scrollRegion.evaluate((el) => el.scrollWidth > el.clientWidth)
+  expect(overflows).toBe(true)
+  expect(await saved(page)).toBeNull()
+
+  await preview.getByRole('link', { name: 'Preview sample recipe' }).click()
+  await expect(page).toHaveURL(/\/recipe$/)
+  await expect(page.getByRole('heading', { level: 1, name: PREP })).toBeVisible()
+  expect(await saved(page)).toBeNull()
 })

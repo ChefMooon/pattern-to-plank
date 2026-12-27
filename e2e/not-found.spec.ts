@@ -5,5 +5,5 @@ test('an unknown route shows the not-found page and links home', async ({ page }
   await expect(page.getByRole('heading', { name: 'Page not found', level: 1 })).toBeVisible()
   await page.getByRole('link', { name: 'Go home' }).click()
   await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { name: 'Start a new board', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Design a cutting board and print the shop plan', level: 1 })).toBeVisible()
 })

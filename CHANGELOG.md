@@ -16,6 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Open tabs share saved designs, so saving in one tab keeps the designs added or changed in another.
 - Saved data that is damaged or made by a newer version is left untouched, with a backup download and a confirmed reset.
 - An Updates page with the changelog, read from `CHANGELOG.md`, and posts written as local Markdown files, each with its own page. Draft posts are left out of production builds.
+- First open previews the shop recipe from the sample board.
 
 ### Changed
 
@@ -25,9 +26,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Buttons, links and fields are about 44px on touch screens, and dragging a strip to the edge of the screen scrolls the board.
 - The recipe's tables fit a phone without sideways scrolling.
 - Stock layout drawings fill the width of their card and of the printed page, and printed offcut hatching is lighter than the cut lines.
+- Starter boards show a to-scale picture of their strips.
+- First open explains the app, offers inches or millimetres before starting, and imports a design file directly.
+- The Recipe page says when it is showing a sample.
+- New strip-board app icon and share metadata.
+- Clearer footer and About page.
 
 ### Fixed
 
+- A blank board in millimetres starts at 400 mm long, 25 mm thick, with one 50 mm strip.
 - Edge-grain recipes no longer put strips of different widths on one stock board. Each stock board is now planed to one thickness, shown on its drawing and in a "Thickness to mill" table, so a board with mixed widths in one species can need more lumber than before. Widths within 0.05 mm of each other share a board planed to the thicker size.
 - Recipes with several strip widths of one species on a board often need fewer stock boards, because the widest strips are now laid out first.
 - Screen readers announce an action again when it repeats, and say when an edit makes the board unbuildable or buildable again.

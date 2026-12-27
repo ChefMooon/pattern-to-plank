@@ -1,5 +1,6 @@
 // The starting points for a new design: the example boards or a blank one.
-import { useMemo } from 'react'
+import { ArrowRight, Plus } from '@phosphor-icons/react'
+import { useMemo, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
 import { finishedWidthUm } from '@/domain/cutting-board/geometry'
@@ -17,10 +18,13 @@ export function boardSize(design: CuttingBoardDesignV1): string {
   return [design.finishedLengthUm, finishedWidthUm(design), design.finishedThicknessUm].map((um) => formatMeasurement(um, design.unit)).join(' × ')
 }
 
-export function StarterPicker({ unit, onStart }: {
+export function StarterPicker({ unit, exampleUnit, onStart, actions }: {
   /** Units for a blank board. */
   unit: UnitSystem
+  /** Optional unit override for example boards. */
+  exampleUnit?: UnitSystem
   onStart?: () => void
+  actions?: ReactNode
 }) {
   const { createFromExample, createBlank } = useBoardStore()
   const examples = useMemo(() => EXAMPLE_BOARDS.map(({ id, create }) => ({ id, design: create() })), [])
@@ -28,43 +32,60 @@ export function StarterPicker({ unit, onStart }: {
   return (
     <div className="starter">
       <ul className="starter__list">
-        {examples.map(({ id, design }) => (
-          <li key={id}>
-            <button
-              type="button"
-              className="starter__option"
-              onClick={() => {
-                createFromExample(id)
-                onStart?.()
-              }}
-            >
-              <span className="starter__name">{design.name}</span>
-              <span className="starter__species">
-                {SPECIES.filter((species) => design.strips.some((strip) => strip.speciesId === species.id)).map((species) => (
-                  <span key={species.id} className="starter__wood">
-                    <span className="starter__swatch" aria-hidden="true" style={{ background: species.color }} />
-                    {species.name}
+        {examples.map(({ id, design }) => {
+          const shown = exampleUnit ? { ...design, unit: exampleUnit } : design
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                className="starter__option"
+                onClick={() => {
+                  createFromExample(id, exampleUnit)
+                  onStart?.()
+                }}
+              >
+                <span className="starter__mat" aria-hidden="true">
+                  <span className="starter__preview" style={{ aspectRatio: `${design.finishedLengthUm} / ${finishedWidthUm(design)}` }}>
+                    {design.strips.map((strip) => (
+                      <span key={strip.id} style={{ flexGrow: strip.widthUm, background: SPECIES.find((item) => item.id === strip.speciesId)?.color }} />
+                    ))}
                   </span>
-                ))}
-              </span>
-              <span className="starter__facts">
-                <span className="mono">{boardSize(design)}</span>
-                <span>{GRAIN_LABEL[design.grain]}</span>
-                <span className="mono">{design.strips.length} strips</span>
-              </span>
-            </button>
-          </li>
-        ))}
+                </span>
+                <span className="starter__body">
+                  <span className="starter__name">{shown.name}</span>
+                  <span className="starter__species">
+                    {SPECIES.filter((species) => shown.strips.some((strip) => strip.speciesId === species.id)).map((species) => (
+                      <span key={species.id} className="starter__wood">
+                        <span className="starter__swatch" aria-hidden="true" style={{ background: species.color }} />
+                        {species.name}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="starter__facts">
+                    <span className="mono">{boardSize(shown)}</span>
+                    <span>{GRAIN_LABEL[shown.grain]}</span>
+                    <span className="mono">{shown.strips.length} strips</span>
+                  </span>
+                </span>
+                <ArrowRight className="starter__arrow" aria-hidden="true" />
+              </button>
+            </li>
+          )
+        })}
       </ul>
-      <Button
-        variant="outline"
-        onClick={() => {
-          createBlank(unit)
-          onStart?.()
-        }}
-      >
-        Start blank
-      </Button>
+      <div className="action-row">
+        <Button
+          variant="outline"
+          onClick={() => {
+            createBlank(unit)
+            onStart?.()
+          }}
+        >
+          <Plus aria-hidden="true" />
+          Start blank board
+        </Button>
+        {actions}
+      </div>
     </div>
   )
 }

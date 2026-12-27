@@ -21,8 +21,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 function open(page: ReactNode = <RecipePage />) {
   const user = userEvent.setup()
-  render(page, { wrapper })
-  return user
+  return { user, ...render(page, { wrapper }) }
 }
 
 /** Saves the prep board, with changes, as the open design. */
@@ -52,7 +51,7 @@ describe('recipe page', () => {
   it('shows the whole recipe for a buildable board and prints it', async () => {
     seed()
     const print = vi.spyOn(window, 'print').mockImplementation(() => {})
-    const user = open()
+    const { user } = open()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Walnut & Maple Prep Board' })).toBeInTheDocument()
     // A header row and nine strips.
@@ -156,7 +155,7 @@ describe('recipe page', () => {
 
   it('writes nothing on an empty device, even when the unit changes', async () => {
     const write = vi.spyOn(Storage.prototype, 'setItem')
-    const user = open()
+    const { user } = open()
 
     await user.click(screen.getByRole('button', { name: 'mm' }))
 
@@ -167,9 +166,41 @@ describe('recipe page', () => {
     expect(localStorage.length).toBe(0)
   })
 
+  it('says the recipe is a sample when nothing is saved, and links to the Designer', () => {
+    open()
+
+    const notice = screen.getByText(/This is a sample recipe and nothing is saved yet\./).closest('.alert')!
+    expect(notice).toHaveClass('alert--info', 'recipe__sample')
+    expect(notice).not.toHaveAttribute('role')
+    expect(within(notice as HTMLElement).getByRole('link', { name: 'Pick your starting board' })).toHaveAttribute('href', '/')
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('shows no sample notice for a saved design or unreadable data', () => {
+    seed()
+    const savedView = open()
+    expect(screen.queryByText(/This is a sample recipe/)).not.toBeInTheDocument()
+    savedView.unmount()
+
+    localStorage.setItem(STORAGE_KEY, '{not json')
+    open()
+    expect(screen.queryByText(/This is a sample recipe/)).not.toBeInTheDocument()
+  })
+
+  it('uses the start unit chosen before visiting', async () => {
+    const { user, rerender } = open(<BoardEditorPage />)
+
+    await user.click(screen.getByRole('button', { name: 'mm' }))
+    rerender(<RecipePage />)
+
+    expect(screen.getByRole('button', { name: 'mm' })).toHaveAttribute('aria-pressed', 'true')
+    expect(rows('Strip list')[1]).toHaveTextContent('38.1 mm')
+    expect(localStorage.length).toBe(0)
+  })
+
   it('saves the unit of a saved design', async () => {
     seed()
-    const user = open()
+    const { user } = open()
 
     await user.click(screen.getByRole('button', { name: 'mm' }))
 
@@ -179,7 +210,7 @@ describe('recipe page', () => {
 
   it('says the board is not the saved design when saved data cannot be read', async () => {
     localStorage.setItem(STORAGE_KEY, '{not json')
-    const user = open()
+    const { user } = open()
 
     const notice = screen.getByText('Your saved data was not changed').closest('.alert')!
     expect(notice).toHaveTextContent('The board shown here is not your saved design.')
@@ -201,7 +232,7 @@ describe('mixed widths in one species', () => {
 
   it('labels each walnut board with its own thickness everywhere, in inches and millimetres', async () => {
     seed(narrowFirstStrip)
-    const user = open()
+    const { user } = open()
 
     for (const [unit, thin, thick, stock] of [
       ['in', '1\u00A05/16"', '1\u00A09/16"', '48" by 6"'],
@@ -242,7 +273,7 @@ describe('nearly matching widths', () => {
       design.strips[1]!.widthUm = umFromMillimeters(31.8)
       design.stockBySpecies.maple.priceCents = 1250
     })
-    const user = open()
+    const { user } = open()
 
     for (const [unit, milled] of [['in', '1\u00A05/16"'], ['mm', '33.4 mm']]) {
       await user.click(screen.getByRole('button', { name: unit }))

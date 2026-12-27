@@ -40,7 +40,7 @@ modules. Vite applies the React plugin and an `@` alias to `src/`.
 | `src/routeTree.gen.ts` | Generated TanStack route registration | Manual edits |
 | `src/components/` | Shared site header, footer, navigation items, theme behavior, reusable controls, and state panels | Product-specific route composition |
 | `src/components/ui/` | Native, accessible primitives and interaction behavior | Route-owned data rules |
-| `src/features/cutting-board/` | Designer, Recipe page, Saved Designs dialog, starter picker, stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
+| `src/features/cutting-board/` | Designer, welcome view, Recipe page, Saved Designs dialog, starter picker, stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
 | `src/domain/shared/` | Units and exact fit arithmetic, species catalog, allowances, ids and versioned storage | React or cutting-board UI |
 | `src/domain/cutting-board/` | Board types, geometry, validation, `cutlist-core` adapter, recipe, example boards and undo history | React or browser storage access |
 | `content/posts/` | One Markdown file per post | Code, or formats outside the supported Markdown subset |
@@ -120,7 +120,8 @@ that the library could be loaded again. Open tabs follow each other through the
 cleared, once any drag has ended, and one deleted elsewhere stays open and is
 saved again by its next change. A failed save, such as full storage, is reported on screen. Undo history
 keeps up to 50 steps for the open design, is not saved, and starts again when
-another design is opened.
+another design is opened. The start unit chosen on the welcome view before any
+design is saved is held in memory only.
 
 Data that is damaged, from a newer schema version, or unreadable because storage
 is blocked is never written over. The designer then offers a temporary in-memory
@@ -219,7 +220,7 @@ header configuration.
 
 Use Phosphor (`@phosphor-icons/react`) as the default icon library. Hide decorative icons from assistive technology and give icon-only controls accessible names.
 
-The theme tokens are Bench Slate, described in [`DESIGN.md`](DESIGN.md); light `--border-control` is `#848780`, dark `--border-control` is `#6f7885` and light `--success` is `#18784e`, set for contrast. `public/favicon.svg` is a placeholder.
+The theme tokens are Bench Slate, described in [`DESIGN.md`](DESIGN.md); light `--border-control` is `#848780`, dark `--border-control` is `#6f7885` and light `--success` is `#18784e`, set for contrast. `public/favicon.svg` is a strip-board mark in the Bench Slate colors.
 
 ## Routes, errors, and not-found pages
 

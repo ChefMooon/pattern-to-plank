@@ -4,10 +4,12 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createBlankDesign, EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
+import { finishedWidthUm } from '@/domain/cutting-board/geometry'
 import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
+import { SPECIES } from '@/domain/shared/species'
 import { parseDesignImport, serializeDesignExport, STORAGE_KEY, type DesignLibrary } from '@/domain/shared/storage'
 import { BoardEditorPage } from './board-editor-page'
-import { BoardStoreProvider } from './board-store'
+import { BoardStoreProvider, useBoardStore } from './board-store'
 
 // The page links to the recipe, so it needs a router around it.
 const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
@@ -82,15 +84,39 @@ afterEach(() => vi.restoreAllMocks())
 describe('first open', () => {
   it('offers the examples and a blank board without saving anything', () => {
     open()
-    expect(heading()).toBe('Start a new board')
+    expect(heading()).toBe('Design a cutting board and print the shop plan')
     for (const example of EXAMPLE_BOARDS) expect(button(new RegExp(example.name))).toBeInTheDocument()
     expect(button(/Walnut & Maple Prep Board/)).toHaveTextContent('Black Walnut')
     expect(button(/Walnut & Maple Prep Board/)).toHaveTextContent('Edge grain')
     expect(button(/Walnut & Maple Prep Board/)).toHaveTextContent('9 strips')
     expect(button(/Walnut & Maple Prep Board/).textContent).toContain('18" × 12\u00A01/2" × 1\u00A01/2"')
-    expect(button('Start blank')).toBeInTheDocument()
+    expect(button('Start blank board')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Board strips' })).not.toBeInTheDocument()
     expect(stored()).toBeNull()
+  })
+
+  it('shows each starter preview with strips in board order and proportion', () => {
+    open()
+    for (const example of EXAMPLE_BOARDS) {
+      const design = example.create()
+      const card = button(new RegExp(example.name))
+      const mat = card.querySelector('.starter__mat')
+      expect(mat).toHaveAttribute('aria-hidden', 'true')
+      const preview = mat!.querySelector<HTMLElement>('.starter__preview')
+      expect(preview).not.toBeNull()
+      expect(preview!.style.aspectRatio).toBe(`${design.finishedLengthUm} / ${finishedWidthUm(design)}`)
+
+      const strips = [...preview!.querySelectorAll<HTMLElement>(':scope > span')]
+      expect(strips).toHaveLength(design.strips.length)
+      design.strips.forEach((strip, index) => {
+        expect(strips[index]!.style.flexGrow).toBe(String(strip.widthUm))
+        const expectedColor = SPECIES.find((item) => item.id === strip.speciesId)?.color
+        // jsdom serializes inline hex colors as rgb(...).
+        const probe = document.createElement('span')
+        probe.style.background = expectedColor ?? ''
+        expect(strips[index]!.style.background).toBe(probe.style.background)
+      })
+    }
   })
 
   it('creates only the chosen example, opens it and keeps it across a reload', async () => {
@@ -108,15 +134,15 @@ describe('first open', () => {
 
   it('creates a blank board', async () => {
     const { user } = open()
-    await user.click(button('Start blank'))
+    await user.click(button('Start blank board'))
 
     expect(heading()).toBe('Untitled board')
     expect(names()).toEqual(['Untitled board'])
   })
 
   it('can import a file before any board is made', async () => {
-    const { user } = await openDesigns()
-    await user.upload(fileInput(), file(serializeDesignExport(serving())))
+    const { user } = open()
+    await user.upload(screen.getByLabelText<HTMLInputElement>('Design file to import'), file(serializeDesignExport(serving())))
 
     await waitFor(() => expect(heading()).toBe('Classic Striped Serving Board'))
     expect(names()).toEqual(['Classic Striped Serving Board'])
@@ -150,6 +176,71 @@ describe('saved designs', () => {
     unmount()
     open()
     expect(heading()).toBe('Metric Butcher Block')
+  })
+
+  it("the dialog's blank board follows the open design's unit", async () => {
+    const metric = EXAMPLE_BOARDS[2].create()
+    seed(metric)
+    const { user } = await openDesigns()
+
+    await user.click(button('New from example / blank'))
+    await user.click(within(dialog()).getByRole('button', { name: 'Start blank board' }))
+
+    expect(heading()).toBe('Untitled board')
+    expect(library().designs.at(-1)?.unit).toBe('mm')
+  })
+
+  function StartUnitTrigger() {
+    const { setStartUnit } = useBoardStore()
+    return <button type="button" onClick={() => setStartUnit('mm', 'Switched to millimetres.')}>Pick mm</button>
+  }
+
+  it('ignores startUnit in the dialog once a design is saved', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    render(
+      <BoardStoreProvider>
+        <StartUnitTrigger />
+        <BoardEditorPage />
+      </BoardStoreProvider>,
+      { wrapper },
+    )
+
+    await user.click(button('Pick mm'))
+    expect(button(/Walnut & Maple Prep Board/).textContent).toContain('mm')
+
+    // Import an inch design so savedDesigns is non-empty and the Designs button is shown.
+    await user.upload(screen.getByLabelText<HTMLInputElement>('Design file to import'), file(serializeDesignExport(prep())))
+    await waitFor(() => expect(library().designs).toHaveLength(1))
+
+    // With a saved inch design open, examples stay native and the blank board uses 'in'.
+    await user.click(button('Designs'))
+    await user.click(button('New from example / blank'))
+    expect(within(dialog()).getByRole('button', { name: /Walnut & Maple Prep Board/ }).textContent).toContain('18"')
+    await user.click(within(dialog()).getByRole('button', { name: 'Start blank board' }))
+    expect(library().designs.at(-1)?.unit).toBe('in')
+  })
+
+  it('uses startUnit in the dialog when nothing is saved', async () => {
+    seed(prep())
+    const user = userEvent.setup({ applyAccept: false })
+    render(
+      <BoardStoreProvider>
+        <StartUnitTrigger />
+        <BoardEditorPage />
+      </BoardStoreProvider>,
+      { wrapper },
+    )
+
+    await user.click(button('Pick mm'))
+    await user.click(button('Designs'))
+    await user.click(rowButton('Walnut & Maple Prep Board', 'Delete'))
+    await user.click(button('Confirm'))
+    await user.click(button('New from example / blank'))
+
+    expect(within(dialog()).getByRole('button', { name: /Walnut & Maple Prep Board/ }).textContent).toContain('mm')
+    expect(within(dialog()).getByRole('button', { name: /Classic Striped Serving Board/ }).textContent).toContain('mm')
+    await user.click(within(dialog()).getByRole('button', { name: 'Start blank board' }))
+    expect(library().designs.at(-1)?.unit).toBe('mm')
   })
 
   it('renames by keyboard and rejects an empty name', async () => {
@@ -232,11 +323,11 @@ describe('saved designs', () => {
     await user.click(button('Confirm'))
 
     expect(dialog()).toHaveTextContent('No saved designs yet.')
-    expect(heading()).toBe('Start a new board')
+    expect(heading()).toBe('Design a cutting board and print the shop plan')
     expect(names()).toEqual([])
 
     await user.click(button('Close dialog'))
-    expect(button('Designs')).toHaveFocus()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
   })
 
   it('exports a design file that imports again', async () => {
@@ -330,7 +421,7 @@ describe('saved data that cannot be read', () => {
     await user.click(button('Add strip'))
     await user.click(button('Designs'))
     await user.click(screen.getByText('New from example / blank'))
-    await user.click(within(dialog()).getByRole('button', { name: 'Start blank' }))
+    await user.click(within(dialog()).getByRole('button', { name: 'Start blank board' }))
     await user.click(button('Designs'))
     expect(dialog()).toHaveAccessibleDescription('Temporary session: changes are not saved.')
     await user.click(rowButton('Untitled board', 'Duplicate'))
@@ -353,7 +444,7 @@ describe('saved data that cannot be read', () => {
     await user.click(button('Reset saved data'))
     await user.click(button('Confirm'))
     expect(library().designs).toEqual([])
-    expect(heading()).toBe('Start a new board')
+    expect(heading()).toBe('Design a cutting board and print the shop plan')
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
   })
 

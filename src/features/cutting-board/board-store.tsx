@@ -262,7 +262,10 @@ function createBoardStore(storage: Storage) {
       refresh()
     },
 
-    createFromExample: (exampleId: (typeof EXAMPLE_BOARDS)[number]['id']) => create(EXAMPLE_BOARDS.find((example) => example.id === exampleId)!.create()),
+    createFromExample: (exampleId: (typeof EXAMPLE_BOARDS)[number]['id'], unit?: UnitSystem) => {
+      const example = EXAMPLE_BOARDS.find((item) => item.id === exampleId)!.create()
+      create(unit ? { ...example, unit } : example)
+    },
     createBlank: (unit: UnitSystem) => create(createBlankDesign(unit)),
 
     switchDesign(id: string) {
@@ -383,13 +386,22 @@ type BoardStoreValue = ReturnType<typeof createBoardStore>['actions'] & {
   saveError: string | null
   announcement: string
   deletedElsewhere: boolean
+  /** Session-only unit picked before any design is saved, or null to show each starter in its own unit. */
+  startUnit: UnitSystem | null
+  setStartUnit: (unit: UnitSystem, message: string) => void
 }
 
 const BoardStoreContext = createContext<BoardStoreValue | null>(null)
 
 export function BoardStoreProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => createBoardStore(deviceStorage()))
+  const [startUnit, setStartUnitState] = useState<UnitSystem | null>(null)
   const { library, history, recovery, saveError, announcement, deletedElsewhere } = useSyncExternalStore(store.subscribe, store.getState)
+
+  const setStartUnit = (unit: UnitSystem, message: string) => {
+    setStartUnitState(unit)
+    store.actions.announce(message)
+  }
 
   // The browser sends this when another tab writes. A null key means all storage was cleared.
   useEffect(() => {
@@ -416,6 +428,8 @@ export function BoardStoreProvider({ children }: { children: ReactNode }) {
         saveError,
         announcement,
         deletedElsewhere,
+        startUnit,
+        setStartUnit,
       }}
     >
       {children}

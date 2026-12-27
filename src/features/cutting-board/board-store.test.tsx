@@ -198,3 +198,48 @@ describe('two tabs on one device', () => {
     expect(removed).toHaveBeenCalledWith('storage', expect.any(Function))
   })
 })
+
+describe('start unit and starter creation', () => {
+  it('setting the start unit writes nothing to storage', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    const tab = openTab()
+
+    expect(tab.result.current.startUnit).toBeNull()
+    act(() => tab.result.current.setStartUnit('mm', 'Units set to millimetres.'))
+
+    expect(tab.result.current.startUnit).toBe('mm')
+    expect(tab.result.current.announcement).toBe('Units set to millimetres.')
+    expect(tab.result.current.savedDesigns).toEqual([])
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(setItem).not.toHaveBeenCalled()
+    expect(openTab().result.current.startUnit).toBeNull()
+  })
+
+  it('an example created with a unit is saved in that unit with unchanged sizes', () => {
+    const expected = EXAMPLE_BOARDS[0].create()
+    const tab = openTab()
+
+    act(() => tab.result.current.createFromExample('prep-board', 'mm'))
+
+    expect(tab.result.current.design.unit).toBe('mm')
+    expect(tab.result.current.design.finishedLengthUm).toBe(expected.finishedLengthUm)
+    expect(tab.result.current.design.finishedThicknessUm).toBe(expected.finishedThicknessUm)
+    expect(tab.result.current.design.strips.map((strip) => [strip.speciesId, strip.widthUm])).toEqual(
+      expected.strips.map((strip) => [strip.speciesId, strip.widthUm]),
+    )
+    expect(library().designs[0]!.unit).toBe('mm')
+    expect(library().designs[0]!.finishedLengthUm).toBe(expected.finishedLengthUm)
+  })
+
+  it('an example created without a unit keeps its native unit', () => {
+    const tab = openTab()
+
+    act(() => tab.result.current.createFromExample('butcher-block'))
+    expect(tab.result.current.design.unit).toBe('mm')
+    expect(library().designs[0]!.unit).toBe('mm')
+
+    act(() => tab.result.current.createFromExample('serving-board'))
+    expect(tab.result.current.design.unit).toBe('in')
+    expect(library().designs[1]!.unit).toBe('in')
+  })
+})

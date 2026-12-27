@@ -270,15 +270,14 @@ describe('toolbar', () => {
     expect(within(title()).getByText('Buildable')).toHaveClass('badge')
   })
 
-  it('shows only the heading in the title on the starter picker, and focuses it after a reset', async () => {
+  it('shows the welcome view without a toolbar after a reset, and focuses its heading', async () => {
     localStorage.setItem(STORAGE_KEY, 'not json')
     const { user } = open()
     await user.click(button('Reset saved data'))
     await user.click(button('Confirm'))
-    const heading = screen.getByRole('heading', { level: 1, name: 'Start a new board' })
+    const heading = screen.getByRole('heading', { level: 1, name: 'Design a cutting board and print the shop plan' })
     expect(heading).toHaveFocus()
-    expect(title()).toHaveClass('editor__title')
-    expect(title().children).toHaveLength(1)
+    expect(document.querySelector('.editor__toolbar')).not.toBeInTheDocument()
   })
 })
 

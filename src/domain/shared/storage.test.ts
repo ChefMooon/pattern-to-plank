@@ -57,10 +57,13 @@ describe('starter boards', () => {
     expect(design().id).not.toBe(design().id)
   })
 
-  it('makes a buildable blank board with one 2" maple strip', () => {
-    const board = createBlankDesign('mm')
-    expect(board).toMatchObject({ grain: 'face', unit: 'mm', finishedLengthUm: umFromInches(16), finishedThicknessUm: umFromInches(1) })
-    expect(board.strips.map(({ speciesId, widthUm }) => [speciesId, widthUm])).toEqual([['maple', umFromInches(2)]])
+  it.each([
+    ['in', umFromInches(16), umFromInches(1), umFromInches(2)],
+    ['mm', umFromMillimeters(400), umFromMillimeters(25), umFromMillimeters(50)],
+  ] as const)('makes a buildable %s blank board with one maple strip', (unit, lengthUm, thicknessUm, stripWidthUm) => {
+    const board = createBlankDesign(unit)
+    expect(board).toMatchObject({ grain: 'face', unit, finishedLengthUm: lengthUm, finishedThicknessUm: thicknessUm })
+    expect(board.strips.map(({ speciesId, widthUm }) => [speciesId, widthUm])).toEqual([['maple', stripWidthUm]])
     expect(generateBoardRecipe(board).buildable).toBe(true)
   })
 })

@@ -1,5 +1,5 @@
 // The designer workspace: toolbar, buildability status, board drawing and inspector, with the
-// first-open picker and the notice for saved data that cannot be read.
+// first-open welcome view and the notice for saved data that cannot be read.
 import { ArrowClockwise, ArrowCounterClockwise, CheckCircle, DownloadSimple, FolderOpen, Plus, Warning } from '@phosphor-icons/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
@@ -14,8 +14,8 @@ import { formatMeasurement, stepMeasurement, umFromInches, umFromMillimeters } f
 import { BoardCanvas, BoardMiniature } from './board-canvas'
 import { useBoardStore } from './board-store'
 import { DesignsModal, downloadText } from './designs-modal'
-import { StarterPicker } from './starter-picker'
 import { StripInspector } from './strip-inspector'
+import { WelcomeView } from './welcome-view'
 import './editor.css'
 
 /** The widest a step or a drag can take a strip, matching the typed limit. */
@@ -123,13 +123,19 @@ export function BoardEditorPage() {
 
   // The control that changes the screen or resets the data goes with it, so focus moves to the heading.
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const intro = blocked || picking
   const view = `${blocked ? 'blocked' : picking ? 'picking' : 'board'}:${recovery ? 'recovery' : 'saved'}`
   const lastView = useRef(view)
   useLayoutEffect(() => {
     if (lastView.current !== view && document.activeElement === document.body) headingRef.current?.focus()
     lastView.current = view
   }, [view])
+
+  // Closing the dialog after the last design is deleted leaves focus on body because its opener is gone.
+  const wasDesignsOpen = useRef(designsOpen)
+  useEffect(() => {
+    if (wasDesignsOpen.current && !designsOpen && document.activeElement === document.body) headingRef.current?.focus()
+    wasDesignsOpen.current = designsOpen
+  }, [designsOpen])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -214,66 +220,62 @@ export function BoardEditorPage() {
 
   return (
     <div className="editor">
-      <div className="editor__toolbar">
-        <div className="editor__title">
-          <h1 ref={headingRef} tabIndex={-1}>{blocked ? (isUnavailable(recovery) ? 'Storage is not available' : 'Saved designs could not be loaded') : picking ? 'Start a new board' : design.name}</h1>
-          {!intro && <Badge variant={recipe.buildable ? 'success' : 'error'}>{recipe.buildable ? 'Buildable' : 'Not buildable'}</Badge>}
-        </div>
-        {!intro && <>
-        <div className="editor__segment" role="group" aria-label="Grain">
-          {GRAINS.map(([value, label]) => (
-            <Button
-              key={value}
-              variant={grain === value ? 'default' : 'outline'}
-              aria-pressed={grain === value}
-              onClick={() => updateDesign({ ...design, grain: value }, `Grain set to ${label.toLowerCase()}.`)}
-            >
-              {label}
+      {!picking && (
+        <div className="editor__toolbar">
+          <div className="editor__title">
+            <h1 ref={headingRef} tabIndex={-1}>{blocked ? (isUnavailable(recovery) ? 'Storage is not available' : 'Saved designs could not be loaded') : design.name}</h1>
+            {!blocked && <Badge variant={recipe.buildable ? 'success' : 'error'}>{recipe.buildable ? 'Buildable' : 'Not buildable'}</Badge>}
+          </div>
+          {!blocked && <>
+          <div className="editor__segment" role="group" aria-label="Grain">
+            {GRAINS.map(([value, label]) => (
+              <Button
+                key={value}
+                variant={grain === value ? 'default' : 'outline'}
+                aria-pressed={grain === value}
+                onClick={() => updateDesign({ ...design, grain: value }, `Grain set to ${label.toLowerCase()}.`)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div className="editor__segment editor__segment--unit" role="group" aria-label="Units">
+            {UNITS.map(([value, message]) => (
+              <Button
+                key={value}
+                className="mono"
+                variant={unit === value ? 'default' : 'outline'}
+                aria-pressed={unit === value}
+                onClick={() => updateDesign({ ...design, unit: value }, message)}
+              >
+                {value}
+              </Button>
+            ))}
+          </div>
+          <div className="action-row">
+            <Button variant="outline" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
+              <ArrowCounterClockwise aria-hidden="true" />
             </Button>
-          ))}
-        </div>
-        <div className="editor__segment editor__segment--unit" role="group" aria-label="Units">
-          {UNITS.map(([value, message]) => (
-            <Button
-              key={value}
-              className="mono"
-              variant={unit === value ? 'default' : 'outline'}
-              aria-pressed={unit === value}
-              onClick={() => updateDesign({ ...design, unit: value }, message)}
-            >
-              {value}
+            <Button variant="outline" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={redo}>
+              <ArrowClockwise aria-hidden="true" />
             </Button>
-          ))}
+            <Button variant="outline" disabled={strips.length < 2} onClick={mirror}>Mirror</Button>
+            <Button onClick={addStrip}><Plus aria-hidden="true" />Add strip</Button>
+          </div>
+          <ButtonLink to="/recipe" variant="outline" className="editor__recipe">View &amp; print recipe</ButtonLink>
+          <Button variant="outline" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" />Designs</Button>
+          </>}
         </div>
-        <div className="action-row">
-          <Button variant="outline" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
-            <ArrowCounterClockwise aria-hidden="true" />
-          </Button>
-          <Button variant="outline" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={redo}>
-            <ArrowClockwise aria-hidden="true" />
-          </Button>
-          <Button variant="outline" disabled={strips.length < 2} onClick={mirror}>Mirror</Button>
-          <Button onClick={addStrip}><Plus aria-hidden="true" />Add strip</Button>
-        </div>
-        <ButtonLink to="/recipe" variant="outline" className="editor__recipe">View &amp; print recipe</ButtonLink>
-        </>}
-        {/* Kept in place on the first screen too, so closing the dialog can return focus to it. */}
-        {!blocked && <Button variant="outline" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" />Designs</Button>}
-      </div>
+      )}
 
       <p className="visually-hidden" role="status" aria-live="polite">{announcement}</p>
 
-      {intro ? (
+      {picking ? (
+        <WelcomeView headingRef={headingRef} />
+      ) : blocked ? (
         <div className="editor__intro">
           {saveError && <Alert variant="error" role="alert">{saveError}</Alert>}
-          {blocked ? (
-            <RecoveryNotice onStart={() => setTemporary(true)} />
-          ) : (
-            <>
-              <p className="text-muted">Pick an example board or start blank.</p>
-              <StarterPicker unit={design.unit} />
-            </>
-          )}
+          <RecoveryNotice onStart={() => setTemporary(true)} />
         </div>
       ) : (
         <div className="editor__workspace">

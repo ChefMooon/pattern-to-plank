@@ -80,12 +80,13 @@ export const EXAMPLE_BOARDS = [
 ] as const
 
 export function createBlankDesign(unit: UnitSystem): CuttingBoardDesignV1 {
+  const metric = unit === 'mm'
   return createDesign({
     name: 'Untitled board',
     grain: 'face',
     unit,
-    finishedLengthUm: umFromInches(16),
-    finishedThicknessUm: umFromInches(1),
-    strips: [['maple', umFromInches(2)]],
+    finishedLengthUm: metric ? umFromMillimeters(400) : umFromInches(16),
+    finishedThicknessUm: metric ? umFromMillimeters(25) : umFromInches(1),
+    strips: [['maple', metric ? umFromMillimeters(50) : umFromInches(2)]],
   })
 }

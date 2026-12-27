@@ -11,6 +11,9 @@ import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
 import { repeatable, useBoardStore } from './board-store'
 import { boardSize, GRAIN_LABEL, StarterPicker } from './starter-picker'
 
+/** Shown when the browser cannot read a chosen file. */
+export const UNREADABLE_FILE = 'This file could not be read. Choose it again.'
+
 /** Hands text to the browser as a file download. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function downloadText(filename: string, text: string) {
@@ -180,7 +183,7 @@ function DesignRow({ design, isOpen, onOpen, onStatus, onDeleted }: {
 
 /** Mounted only while open, so inline steps and messages start fresh each time. */
 export function DesignsModal({ onClose }: { onClose: () => void }) {
-  const { design: current, savedDesigns, recovery, saveError, switchDesign, importDesign } = useBoardStore()
+  const { design: current, savedDesigns, recovery, saveError, switchDesign, importDesign, startUnit } = useBoardStore()
   const [status, setStatus] = useState({ message: '', saves: false })
   const showStatus = (message: string, saves = true) => setStatus((last) => ({ message: repeatable(last.message, message), saves }))
   const [picking, setPicking] = useState(false)
@@ -201,7 +204,7 @@ export function DesignsModal({ onClose }: { onClose: () => void }) {
     try {
       text = await file.text()
     } catch {
-      return setImportError('This file could not be read. Choose it again.')
+      return setImportError(UNREADABLE_FILE)
     }
     const result = importDesign(text)
     if (result.ok) showStatus(`Imported ${result.design.name}.`)
@@ -262,7 +265,11 @@ export function DesignsModal({ onClose }: { onClose: () => void }) {
               <Plus aria-hidden="true" />New from example / blank
             </Button>
           </div>
-          {picking && <StarterPicker unit={current.unit} onStart={onClose} />}
+          {picking && (
+            savedDesigns.length === 0
+              ? <StarterPicker unit={startUnit ?? current.unit} exampleUnit={startUnit ?? undefined} onStart={onClose} />
+              : <StarterPicker unit={current.unit} onStart={onClose} />
+          )}
         </section>
       </div>
     </Modal>
