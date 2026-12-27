@@ -31,8 +31,22 @@ Done when: tests with realistic boards show verified layouts at an acceptable sp
 - Another free tool is found that already plans boards from offcuts.
 
 ## Current facts
-- The app has placeholder Home and About pages, a component showcase, and light and dark themes.
-- No board editor, saved data or recipe exists yet.
-- Cutlist Core is published on npm as 0.1.1 and is not yet a dependency.
-- The visual theme is not chosen; the direction is a quiet workshop, functional and shop-like.
-- There is no GitHub repository, deployment or release.
+- Milestone 1 is implemented for face-grain and edge-grain strip boards. The
+  designer supports examples or a blank board, direct mouse, touch and keyboard
+  editing, exact inches or millimetres, undo, and several named designs kept on
+  the device. The printable recipe includes the strip list, materials, stock
+  layouts, build steps and optional prices, and withholds the plan when the board
+  is not buildable.
+- Cutlist Core 0.1.1 is integrated. Each stock board is laid out at one milled
+  thickness, wider strips are placed first, and strips within 0.05 mm can share
+  a board planed to the thicker size.
+- The Updates page renders the root changelog and local Markdown posts at
+  build time. Draft posts are available in development and omitted from
+  production builds.
+- Polish P1-P5 is implemented: the Bench Slate light and dark themes, compact
+  responsive shell, touch-sized controls, direct phone and tablet strip editing,
+  responsive and printable recipe layouts, accessible focus and announcements,
+  and guarded local saves are in place.
+- The app is a static, account-free React SPA with no deployment target or
+  release yet. End-grain design and offcut inventory or board suggestions have
+  not been built.

@@ -13,7 +13,7 @@ It is in early development: you can design strip cutting boards and print their 
 - **Recipe** (`/recipe`): strip list, material needed, stock layouts and build steps, printable in black and white. Prices are optional.
 - **Saved on your device:** several named designs with rename, duplicate, delete, and JSON export and import. There is no account and nothing is uploaded.
 - **Updates** (`/updates`): the changelog and longer posts, each post with its own page.
-- Light and dark themes, an About page and a component showcase.
+- Light and dark themes and an About page.
 
 ## Prerequisites
 
@@ -33,14 +33,14 @@ See [package.json](package.json) for the full list of npm scripts.
 
 | Command | What it covers | When to run |
 | --- | --- | --- |
-| `npm run dev` | Starts the Vite development server | While developing and previewing routes |
+| `npm run dev` | Starts the Vite development server on port 5185 | While developing and previewing routes |
 | `npm run typecheck` | Runs TypeScript project build and type checks | Before a handoff or build |
 | `npm run lint` | Runs ESLint across the repository | Before a handoff or build |
 | `npm test` | Runs Vitest component tests in jsdom | Before a handoff or build |
 | `npm run build` | Runs TypeScript checks and creates the static `dist/` bundle | Before local or production deployment |
 | `npm run test:e2e` | Runs Microsoft Edge Playwright browser journeys | After UI, routing, or interaction changes |
 
-End-to-end tests and screenshot capture use Microsoft Edge; if Edge is not installed, run `npx playwright install msedge` once. Use `npm run preview` to serve the production build locally. Use `npm run test:watch` to watch component tests. `npm run capture:readme-screenshots` writes light and dark home page screenshots to `docs/images/`.
+End-to-end tests and screenshot capture use Microsoft Edge; if Edge is not installed, run `npx playwright install msedge` once. Playwright starts its own Vite server on `127.0.0.1:4186`; set `PLAYWRIGHT_PORT` to use another port. Use `npm run preview` to serve the production build locally on port 4185. Use `npm run test:watch` to watch component tests. `npm run capture:readme-screenshots` writes light and dark home page screenshots to `docs/images/`.
 
 TanStack Router watches `src/routes/` and generates `src/routeTree.gen.ts`; edit route files rather than the generated tree.
 

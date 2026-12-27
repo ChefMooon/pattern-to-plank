@@ -15,10 +15,9 @@ There is no application server or server-side rendering runtime. Browser routing
 is composed in `src/routes/`, with `src/main.tsx` creating the router and
 installing shared providers and route-level error and not-found components.
 
-There are six routes: `/` (the board designer), `/recipe` (the build recipe and
+There are five routes: `/` (the board designer), `/recipe` (the build recipe and
 its print layout), `/updates` (the changelog and post list), `/updates/$slug` (one
-post), `/about` and `/components`. The header navigation links every page except
-`/components`, the component showcase, which is opened by its address.
+post) and `/about`. The header navigation links the four top-level pages.
 
 The code for boards is split in two. `src/domain/` is plain TypeScript with no
 React: `src/domain/shared/` holds units, species, allowances, ids and versioned
@@ -48,7 +47,6 @@ modules. Vite applies the React plugin and an `@` alias to `src/`.
 | `vite-plugins/` | Build-time content loading, validation and draft exclusion for `virtual:updates-content` | Browser or React code |
 | `src/domain/updates/` | Changelog, post and Markdown parsing, content types and lookup | React or Node APIs |
 | `src/features/updates/` | Updates page, post page, Markdown renderer and feature CSS | Parsing or `dangerouslySetInnerHTML` |
-| `src/features/component-showcase/` | Demonstrations of the shared UI primitives and their showcase styles | Required application-only behavior |
 | `src/lib/` | Shared non-UI helpers | Route-specific presentation |
 | `src/styles/` | Shared design tokens, base rules, layout, and UI component styles | Feature-specific presentation or utility syntax |
 | `src/index.css` | Ordered imports for global CSS | Stylesheet rule ownership |
@@ -221,7 +219,7 @@ header configuration.
 
 Use Phosphor (`@phosphor-icons/react`) as the default icon library. Hide decorative icons from assistive technology and give icon-only controls accessible names.
 
-The component showcase is kept for now, reachable only at `/components`, and decided later. The theme tokens are Bench Slate, described in [`DESIGN.md`](DESIGN.md); light `--border-control` is `#848780`, dark `--border-control` is `#6f7885` and light `--success` is `#18784e`, set for contrast. `public/icons.svg` is an unused optional sprite, and `public/favicon.svg` is a placeholder.
+The theme tokens are Bench Slate, described in [`DESIGN.md`](DESIGN.md); light `--border-control` is `#848780`, dark `--border-control` is `#6f7885` and light `--success` is `#18784e`, set for contrast. `public/favicon.svg` is a placeholder.
 
 ## Routes, errors, and not-found pages
 
@@ -254,8 +252,6 @@ Use `Skeleton` to approximate the size of pending content and announce loading
 on its containing region. `Separator` represents a thematic break and can be
 hidden from assistive technology when used decoratively.
 
-The `/components` route demonstrates these pieces. It is not in the header navigation; open it by its address. It can be removed if the app no longer needs the showcase.
-
 ### Dropdown menus
 
 Use `DropdownMenu` for a short list of actions and navigation links. Keep form values in the native `Select`.
@@ -272,7 +268,7 @@ import { DropdownMenu } from '@/components/ui/dropdown-menu'
 
 Each item needs a stable `id`, visible text `label`, and either `onSelect` or `href`; optional `icon` content is decorative. Links render as native anchors and preserve modified clicks, `target`, `rel`, and `download`. Local `href` links perform normal document navigation. `align` accepts `start` (default) or `end`; `disabled` disables the trigger and `variant` accepts the shared Button variants.
 
-The component requires browser support for the native Popover API, renders in the top layer to avoid ancestor clipping, and stays within the visible viewport. Opening focuses an enabled item (or the menu when empty); arrow keys, Home/End, and typeahead navigate. Escape, Tab, selection, and outside interaction close it. Nested menus and form selection are intentionally unsupported. The `/components` example includes an action, links, and disabled states.
+The component requires browser support for the native Popover API, renders in the top layer to avoid ancestor clipping, and stays within the visible viewport. Opening focuses an enabled item (or the menu when empty); arrow keys, Home/End, and typeahead navigate. Escape, Tab, selection, and outside interaction close it. Nested menus and form selection are intentionally unsupported.
 
 `src/main.tsx` registers `RouteError` and `RouteNotFound` from `src/components/route-states.tsx`, built on `StatePanel` in `src/components/state-panel.tsx`, as the app-wide error and not-found components. The error screen offers **Try again** to reset the error and **Go home** to return to `/`. An unmatched route shows a 404 screen with **Go home**. Customize these components in `src/components/route-states.tsx`; add no duplicate route-level handlers unless a page needs different behavior.
 
@@ -332,12 +328,12 @@ See [`DESIGN.md`](DESIGN.md) for the app's typography, color, layout, icon, moti
 
 Keep `open` in the caller and set it to false in `onClose`. The title provides the accessible name; the optional subtitle provides the description. Optional `header` and `footer` slots accept React content. Escape and backdrop clicks request closure by default; disable them with `closeOnEscape={false}` or `closeOnBackdropClick={false}`. `showCloseButton` defaults to true; `closeButtonLabel` customizes its accessible name and tooltip. Always provide an accessible way to finish or cancel.
 
-Focus starts on the dialog, or on a descendant matching `initialFocusSelector` (use a valid CSS selector targeting a focusable element). Focus stays within the dialog and returns to its opener on close. Background scrolling is locked until all open modals close. Dialog styling uses the shared light/dark tokens. The component showcase includes an interactive example.
+Focus starts on the dialog, or on a descendant matching `initialFocusSelector` (use a valid CSS selector targeting a focusable element). Focus stays within the dialog and returns to its opener on close. Background scrolling is locked until all open modals close. Dialog styling uses the shared light/dark tokens.
 
 ## Automated tests
 
 - `npm test` runs Vitest component tests with React Testing Library in jsdom.
 - `npm run test:watch` watches component tests.
-- Run `npm run test:e2e` for Microsoft Edge browser tests (`npx playwright install msedge` once if Edge is missing). The project tests in Edge rather than Playwright's bundled Chromium; shell coverage verifies navigation, current-page state, responsive widths, and footer placement. The showcase and dropdown browser journeys are in `e2e/components.spec.ts` and `e2e/dropdown.spec.ts`, and the designer, saved design, recipe, print and drag journeys are in `e2e/cutting-board.spec.ts`. `e2e/mobile.spec.ts` checks target sizes, page fit and strip editing by touch at five phone and tablet sizes, using the helpers in `e2e/touch.ts`.
+- Run `npm run test:e2e` for Microsoft Edge browser tests (`npx playwright install msedge` once if Edge is missing). The project tests in Edge rather than Playwright's bundled Chromium. Shell, not-found and Updates coverage is in `e2e/shell.spec.ts`, `e2e/not-found.spec.ts` and `e2e/updates.spec.ts`; designer, saved design, recipe, print and drag journeys are in `e2e/cutting-board.spec.ts`. `e2e/mobile.spec.ts` checks target sizes, page fit and strip editing by touch at five phone and tablet sizes, using the helpers in `e2e/touch.ts`.
 
 Playwright starts its own Vite server on `127.0.0.1:4186` and stops it after the run. Leave that port free, or set `PLAYWRIGHT_PORT` to another one (the default is `4186`). Browser coverage checks the app's not-found navigation, modal keyboard focus, dismissal, focus restoration, narrow/medium/wide layouts, and form validation. Screenshots and traces for failures are saved under `test-results/`. Component tests mock dialog methods because jsdom does not implement the browser top layer; use browser tests to verify real focus behavior. CI runs both suites and uploads browser failure artifacts. These checks do not replace screen reader or deployed-host validation.
