@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const envPort = Number(process.env['PLAYWRIGHT_PORT'])
-const port = Number.isInteger(envPort) && envPort > 0 && envPort <= 65535 ? envPort : 4173
+const port = Number.isInteger(envPort) && envPort > 0 && envPort <= 65535 ? envPort : 4186
 const baseURL = `http://127.0.0.1:${port}`
 
 export default defineConfig({

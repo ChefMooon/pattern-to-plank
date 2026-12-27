@@ -7,6 +7,12 @@ import { updatesContentPlugin } from './vite-plugins/updates-content.ts'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [tanstackRouter({ autoCodeSplitting: true }), react(), updatesContentPlugin()],
+  server: {
+    port: 5185,
+  },
+  preview: {
+    port: 4185,
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
