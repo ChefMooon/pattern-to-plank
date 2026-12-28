@@ -168,14 +168,14 @@ describe('saved designs', () => {
 
     await user.click(button('Designs'))
     await user.click(screen.getByText('New from example / blank'))
-    await user.click(within(dialog()).getByRole('button', { name: /Metric Butcher Block/ }))
+    await user.click(within(dialog()).getByRole('button', { name: /Walnut & Maple Butcher Block/ }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(heading()).toBe('Metric Butcher Block')
-    expect(names()).toEqual(['Walnut & Maple Prep Board', 'Untitled board', 'Metric Butcher Block'])
+    expect(heading()).toBe('Walnut & Maple Butcher Block')
+    expect(names()).toEqual(['Walnut & Maple Prep Board', 'Untitled board', 'Walnut & Maple Butcher Block'])
 
     unmount()
     open()
-    expect(heading()).toBe('Metric Butcher Block')
+    expect(heading()).toBe('Walnut & Maple Butcher Block')
   })
 
   it("the dialog's blank board follows the open design's unit", async () => {
@@ -239,6 +239,22 @@ describe('saved designs', () => {
 
     expect(within(dialog()).getByRole('button', { name: /Walnut & Maple Prep Board/ }).textContent).toContain('mm')
     expect(within(dialog()).getByRole('button', { name: /Classic Striped Serving Board/ }).textContent).toContain('mm')
+    await user.click(within(dialog()).getByRole('button', { name: 'Start blank board' }))
+    expect(library().designs.at(-1)?.unit).toBe('mm')
+  })
+
+  it('uses the open design unit in the dialog when it was deleted elsewhere', async () => {
+    seed(EXAMPLE_BOARDS[2].create())
+    const { user } = await openDesigns()
+
+    localStorage.removeItem(STORAGE_KEY)
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
+
+    await waitFor(() => expect(within(dialog()).queryByRole('list', { name: 'Saved designs' })).not.toBeInTheDocument())
+    await user.click(button('New from example / blank'))
+
+    expect(within(dialog()).getByRole('button', { name: /Walnut & Maple Butcher Block/ }).textContent).toContain('450 mm')
+    expect(within(dialog()).getByRole('button', { name: /Walnut & Maple Butcher Block/ }).textContent).not.toContain('≈')
     await user.click(within(dialog()).getByRole('button', { name: 'Start blank board' }))
     expect(library().designs.at(-1)?.unit).toBe('mm')
   })
@@ -313,7 +329,7 @@ describe('saved designs', () => {
     await user.click(button('Confirm'))
     expect(names()).toEqual(['Classic Striped Serving Board'])
     expect(heading()).toBe('Classic Striped Serving Board')
-    expect(button('Import JSON')).toHaveFocus()
+    expect(button('Import design (.p2p.json)')).toHaveFocus()
   })
 
   it('returns to the picker after the last design is deleted, keeping the dialog', async () => {

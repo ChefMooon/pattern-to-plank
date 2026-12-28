@@ -63,7 +63,7 @@ function butcherBlock(): CuttingBoardDesignV1 {
   const maple: [SpeciesId, number] = ['maple', umFromMillimeters(20)]
 
   return createDesign({
-    name: 'Metric Butcher Block',
+    name: 'Walnut & Maple Butcher Block',
     grain: 'edge',
     unit: 'mm',
     finishedLengthUm: umFromMillimeters(450),
@@ -76,8 +76,13 @@ function butcherBlock(): CuttingBoardDesignV1 {
 export const EXAMPLE_BOARDS = [
   { id: 'prep-board', name: 'Walnut & Maple Prep Board', create: prepBoard },
   { id: 'serving-board', name: 'Classic Striped Serving Board', create: servingBoard },
-  { id: 'butcher-block', name: 'Metric Butcher Block', create: butcherBlock },
+  { id: 'butcher-block', name: 'Walnut & Maple Butcher Block', create: butcherBlock },
 ] as const
+
+/** The sample board shown before anything is saved: Butcher Block for mm, Prep Board for in. */
+export function sampleBoard(unit: UnitSystem): CuttingBoardDesignV1 {
+  return unit === 'mm' ? butcherBlock() : prepBoard()
+}
 
 export function createBlankDesign(unit: UnitSystem): CuttingBoardDesignV1 {
   const metric = unit === 'mm'

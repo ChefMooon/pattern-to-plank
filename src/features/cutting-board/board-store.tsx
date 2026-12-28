@@ -386,8 +386,8 @@ type BoardStoreValue = ReturnType<typeof createBoardStore>['actions'] & {
   saveError: string | null
   announcement: string
   deletedElsewhere: boolean
-  /** Session-only unit picked before any design is saved, or null to show each starter in its own unit. */
-  startUnit: UnitSystem | null
+  /** Session-only unit picked before any design is saved. */
+  startUnit: UnitSystem
   setStartUnit: (unit: UnitSystem, message: string) => void
 }
 
@@ -395,10 +395,11 @@ const BoardStoreContext = createContext<BoardStoreValue | null>(null)
 
 export function BoardStoreProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => createBoardStore(deviceStorage()))
-  const [startUnit, setStartUnitState] = useState<UnitSystem | null>(null)
+  const [startUnit, setStartUnitState] = useState<UnitSystem>('in')
   const { library, history, recovery, saveError, announcement, deletedElsewhere } = useSyncExternalStore(store.subscribe, store.getState)
 
   const setStartUnit = (unit: UnitSystem, message: string) => {
+    if (unit === startUnit) return
     setStartUnitState(unit)
     store.actions.announce(message)
   }

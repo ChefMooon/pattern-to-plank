@@ -28,6 +28,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Stock layout drawings fill the width of their card and of the printed page, and printed offcut hatching is lighter than the cut lines.
 - Starter boards show a to-scale picture of their strips.
 - First open explains the app, offers inches or millimetres before starting, and imports a design file directly.
+- The starting unit toggle now has a visible "Units" label, starts in inches (no hidden mixed state), and switches the unsaved sample preview and Recipe page between the native inch and millimetre sample boards without announcing anything when pressing the active unit.
+- Renamed the "Metric Butcher Block" example board to "Walnut & Maple Butcher Block" so it reads accurately in either unit.
+- Standardized the import button label on the welcome screen and Designs dialog to "Import design (.p2p.json)".
+- On the welcome screen, grouped the four milling and saw allowances into one full-width row, framed the preview drawing with the total lumber board count from the plan, moved the swipe hint between the caption and the drawing, and added a right-edge scroll cue on stock layout drawings when more of the board lies off-screen (shared with the Recipe page).
+- Tightened spacing on the welcome screen and non-workspace pages so the allowances row sits above the fold on desktop and short pages keep breathing room on small phones. Narrow starter cards keep their launch arrow with top-aligned thumbnails, stack the secondary actions full-width, and step lead copy down to `1rem` on phones.
 - The Recipe page says when it is showing a sample.
 - New strip-board app icon and share metadata.
 - Clearer footer and About page.
@@ -42,3 +47,5 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Dialogs keep collapsible sections in the Tab order.
 - A new page opens at its top instead of keeping the last page's scroll position, and keyboard focus moves to it.
 - A design file with an extreme board length no longer freezes the page.
+- Starting a board from the welcome view opens the designer at the top immediately with no scroll slide.
+- Sharper cutting board tab icon at 16px and 32px in light and dark themes.

@@ -42,5 +42,6 @@
   .site-header { padding-block: 0; }
 }
 @media (max-width: 37.5rem) {
-  .page-content:not(.page-content--workspace) { width: calc(100% - 2rem); padding-block: var(--space-6); }
+  .lead { font-size: 1rem; }
+  .page-content:not(.page-content--workspace) { width: calc(100% - 2rem); padding-block: var(--space-4); }
 }

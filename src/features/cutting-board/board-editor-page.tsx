@@ -126,7 +126,10 @@ export function BoardEditorPage() {
   const view = `${blocked ? 'blocked' : picking ? 'picking' : 'board'}:${recovery ? 'recovery' : 'saved'}`
   const lastView = useRef(view)
   useLayoutEffect(() => {
-    if (lastView.current !== view && document.activeElement === document.body) headingRef.current?.focus()
+    if (lastView.current !== view) {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      if (document.activeElement === document.body) headingRef.current?.focus({ preventScroll: true })
+    }
     lastView.current = view
   }, [view])
 

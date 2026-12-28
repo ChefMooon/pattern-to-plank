@@ -11,6 +11,8 @@
 .recipe__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3) var(--space-6); margin: 0; }
 .recipe__facts dt { color: var(--muted-foreground); font-size: 0.8125rem; }
 .recipe__facts dd { margin: 0; }
+.recipe__allowances { grid-column: 1 / -1; }
+.recipe__allowances span { white-space: nowrap; }
 .recipe__section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 /* The padding keeps outlines at the edges from being cut off. */
 .recipe__scroll { overflow-x: auto; padding: 2px; }
@@ -22,6 +24,21 @@
 .stock-layout__mill { font-weight: 600; }
 
 .stock-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--space-3); }
+.stock-layout__viewport { position: relative; isolation: isolate; min-width: 0; }
+@media screen {
+  .stock-layout__viewport[data-more]::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    bottom: 2px;
+    width: var(--space-6);
+    background: linear-gradient(to right, transparent, var(--scroll-shadow));
+    border-right: 1px solid var(--border-strong);
+    z-index: var(--z-base);
+    pointer-events: none;
+  }
+}
 /* The drawing scales its labels with itself: the minimum width keeps them at least 12px. */
 .stock-layout__svg { width: 100%; min-width: 36rem; max-width: none; height: auto; overflow: visible; fill: var(--foreground); }
 .stock-layout__board { fill: var(--surface-subtle); }

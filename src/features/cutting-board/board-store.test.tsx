@@ -204,7 +204,7 @@ describe('start unit and starter creation', () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
     const tab = openTab()
 
-    expect(tab.result.current.startUnit).toBeNull()
+    expect(tab.result.current.startUnit).toBe('in')
     act(() => tab.result.current.setStartUnit('mm', 'Units set to millimetres.'))
 
     expect(tab.result.current.startUnit).toBe('mm')
@@ -212,7 +212,14 @@ describe('start unit and starter creation', () => {
     expect(tab.result.current.savedDesigns).toEqual([])
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(setItem).not.toHaveBeenCalled()
-    expect(openTab().result.current.startUnit).toBeNull()
+    expect(openTab().result.current.startUnit).toBe('in')
+  })
+
+  it('setting the start unit to the current unit announces nothing', () => {
+    const tab = openTab()
+
+    act(() => tab.result.current.setStartUnit('in', 'Units set to inches.'))
+    expect(tab.result.current.announcement).toBe('')
   })
 
   it('an example created with a unit is saved in that unit with unchanged sizes', () => {

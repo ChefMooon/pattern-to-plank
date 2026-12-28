@@ -164,7 +164,7 @@ test.describe('on a phone', () => {
     await expect(titles).toHaveText([PREP])
 
     const choosing = page.waitForEvent('filechooser')
-    await dialog.getByRole('button', { name: 'Import JSON' }).tap()
+    await dialog.getByRole('button', { name: 'Import design (.p2p.json)' }).tap()
     await (await choosing).setFiles(file)
     await row('Shop copy').getByRole('button', { name: 'Open' }).tap()
     await expect(dialog).toBeHidden()

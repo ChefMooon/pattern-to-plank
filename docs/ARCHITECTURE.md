@@ -77,7 +77,9 @@ from the typed route links in `src/components/nav-items.ts`, and the theme toggl
 TanStack Router maps file routes to generated route definitions. Internal
 navigation uses TanStack `Link`; route modules supply head metadata. A new page
 opens at its top, going back restores the scroll position, and focus moves to the
-main landmark when the link that was followed is gone. The
+main landmark when the link that was followed is gone. A swap between the
+welcome view and the Designer also opens at the top (without adding a history
+entry) and moves focus to the heading when focus fell back to the document body. The
 root route composes the shared shell and supplies metadata defaults.
 `SiteHeader` and `src/components/nav-items.ts` own shared navigation.
 
@@ -121,7 +123,8 @@ cleared, once any drag has ended, and one deleted elsewhere stays open and is
 saved again by its next change. A failed save, such as full storage, is reported on screen. Undo history
 keeps up to 50 steps for the open design, is not saved, and starts again when
 another design is opened. The start unit chosen on the welcome view before any
-design is saved is held in memory only.
+design is saved defaults to inches, is held in memory only, and drives the
+unsaved sample preview and Recipe page.
 
 Data that is damaged, from a newer schema version, or unreadable because storage
 is blocked is never written over. The designer then offers a temporary in-memory

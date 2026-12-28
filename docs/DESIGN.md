@@ -17,11 +17,11 @@ This document describes the visual design of Pattern to Plank. The chosen visual
   - Text: `--foreground`, `--text-secondary`, `--muted-foreground`.
   - Accent: `--primary`, `--primary-hover`, `--primary-foreground`, `--accent-subtle`, `--accent-border`, `--focus`.
   - Borders: `--border` for structural dividers only, `--border-strong` for ruler lines and emphasized dividers, and `--border-control` for the boundaries of interactive controls. `--border-control` keeps at least 3:1 contrast on `--background`, `--surface`, `--surface-subtle`, `--surface-hover`, `--well`, and `--muted` in both themes.
-  - Board drawing: `--ruler-tick`, `--ruler-major`, `--dim-line`, `--handle-bg`, `--board-shadow`.
+  - Board drawing: `--ruler-tick`, `--ruler-major`, `--dim-line`, `--handle-bg`, `--board-shadow`, `--scroll-shadow` (the translucent edge marker on horizontally scrollable stock drawings; light `rgba(24, 26, 29, 0.22)`, dark `rgba(0, 0, 0, 0.6)`).
   - Status: `--danger`, `--success`, `--warning`, and the info, success, warning, and error surface and border pairs. Light `--success` keeps at least 4.5:1 as text on every surface above and on `--success-surface`.
   - Shape and spacing: `--radius` (4px), `--radius-sm` (3px), `--space-1` to `--space-8`.
 - Wood species colors are board data, not theme tokens.
-- Avoid side-tab accent borders, gradient text or fills, glassmorphism, cards nested in cards, emoji as icons, decorative glows, heavy shadows on controls, and pill rounding on every element.
+- Avoid side-tab accent borders, gradient text or fills, glassmorphism, cards nested in cards, emoji as icons, decorative glows, heavy shadows on controls, and pill rounding on every element. The one allowed gradient exception is the functional fade and 1px edge on the stock drawing's scroll overlay (`--scroll-shadow`), which marks hidden content on both drawing fills.
 - Components use named CSS classes and those shared tokens. Add project-specific styles in CSS rather than introducing utility-class syntax.
 - Light and dark palettes must preserve readable text, visible borders, and clear focus indicators. Check contrast after changing tokens.
 - The theme control supports system, light, and dark modes. Keep the storage key in `src/components/theme-context.ts` aligned with the pre-React bootstrap in `index.html`.
@@ -31,7 +31,8 @@ This document describes the visual design of Pattern to Plank. The chosen visual
 - Start with a single centered content column, generous spacing, and fluid page padding. Use wider layouts only when content benefits from them.
 - `.page-content--workspace`, added alongside `.page-content`, is the full-bleed layout up to `90rem` for editor workspaces.
 - Layer scale: `--z-base` (1), `--z-selected` (3), `--z-sticky` (10), `--z-skip` (20, the skip link). Use these tokens for `z-index`. Native modal dialogs and popover menus use the browser top layer above them.
-- Navigation and page content should remain usable at narrow widths without horizontal scrolling. Recipe tables fit a phone; only the stock drawings scroll sideways, inside their card, and the page says so.
+- Navigation and page content should remain usable at narrow widths without horizontal scrolling. Recipe tables fit a phone; only the stock drawings scroll sideways, inside their card, and the page says so. While more of a stock drawing lies to the right on screen, an out-of-flow right-edge marker (`::after` on `.stock-layout__viewport[data-more]` using `--scroll-shadow`, `z-index: var(--z-base)` inside `isolation: isolate`, and `pointer-events: none`) supplements the swipe text and disappears when scrolled to the end or printed.
+- On narrow containers (`max-width: 30rem`), starter cards keep the launch arrow top-aligned in the text column with end padding on the name so it never overlaps, and top-align the thumbnail mat. Below `26rem`, the secondary starter actions stack full-width in one column. On phones (`max-width: 37.5rem`), `.lead` steps down to `1rem` and non-workspace pages tighten vertical padding to `--space-4`.
 - Touch screens (`pointer: coarse`) get controls of about 44px. Set this in the shared styles, not per page.
 - On touch screens the board is the editing view: every strip is at least 44px tall, in proportion to the others, and a small to-scale picture in the size bar shows the true shape. When a board mixes very narrow and wide strips the proportions give way, and the width ruler drops its scale rather than show a wrong one.
 - On a phone the selected strip's controls dock at the bottom of the screen while the board is in view, and come to rest under the board. From `40rem` the controls sit beside the board.

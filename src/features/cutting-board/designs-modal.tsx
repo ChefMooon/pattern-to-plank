@@ -183,7 +183,7 @@ function DesignRow({ design, isOpen, onOpen, onStatus, onDeleted }: {
 
 /** Mounted only while open, so inline steps and messages start fresh each time. */
 export function DesignsModal({ onClose }: { onClose: () => void }) {
-  const { design: current, savedDesigns, recovery, saveError, switchDesign, importDesign, startUnit } = useBoardStore()
+  const { design: current, savedDesigns, recovery, saveError, deletedElsewhere, switchDesign, importDesign, startUnit } = useBoardStore()
   const [status, setStatus] = useState({ message: '', saves: false })
   const showStatus = (message: string, saves = true) => setStatus((last) => ({ message: repeatable(last.message, message), saves }))
   const [picking, setPicking] = useState(false)
@@ -240,7 +240,7 @@ export function DesignsModal({ onClose }: { onClose: () => void }) {
           )}
           <div className="designs__actions">
             <Button ref={importRef} variant="outline" onClick={() => fileRef.current?.click()}>
-              <UploadSimple aria-hidden="true" />Import JSON
+              <UploadSimple aria-hidden="true" />Import design (.p2p.json)
             </Button>
             <input
               ref={(input) => {
@@ -266,8 +266,8 @@ export function DesignsModal({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
           {picking && (
-            savedDesigns.length === 0
-              ? <StarterPicker unit={startUnit ?? current.unit} exampleUnit={startUnit ?? undefined} onStart={onClose} />
+            savedDesigns.length === 0 && !deletedElsewhere
+              ? <StarterPicker unit={startUnit} exampleUnit={startUnit} onStart={onClose} />
               : <StarterPicker unit={current.unit} onStart={onClose} />
           )}
         </section>

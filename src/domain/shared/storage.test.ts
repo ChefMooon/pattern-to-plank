@@ -36,7 +36,7 @@ describe('starter boards', () => {
   const sizes = [
     ['Walnut & Maple Prep Board', 'edge', umFromInches(18), umFromInches(12.5), umFromInches(1.5), 9, ['cherry', 'maple', 'walnut']],
     ['Classic Striped Serving Board', 'face', umFromInches(16), umFromInches(10), umFromInches(1), 7, ['maple', 'walnut', 'white-oak']],
-    ['Metric Butcher Block', 'edge', umFromMillimeters(450), umFromMillimeters(230), umFromMillimeters(38), 10, ['maple', 'walnut']],
+    ['Walnut & Maple Butcher Block', 'edge', umFromMillimeters(450), umFromMillimeters(230), umFromMillimeters(38), 10, ['maple', 'walnut']],
   ] as const
 
   it('offers the three examples', () => {

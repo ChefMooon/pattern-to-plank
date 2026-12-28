@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
 import { generateBoardRecipe } from '@/domain/cutting-board/recipe'
 import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
-import { ALLOWANCE_INFO } from '@/domain/shared/allowances'
 import { serializeDesignExport, STORAGE_KEY, type DesignLibrary } from '@/domain/shared/storage'
 import { formatMeasurement } from '@/domain/shared/units'
 import { BoardEditorPage } from './board-editor-page'
@@ -58,9 +57,14 @@ describe('welcome view', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Start a new board' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Designs' })).not.toBeInTheDocument()
     expect(document.querySelector('.editor__toolbar')).not.toBeInTheDocument()
-    expect(button('Import design (.json)')).toBeInTheDocument()
+    expect(button('Import design (.p2p.json)')).toBeInTheDocument()
+    const unitsLabel = screen.getByText('Units')
+    expect(unitsLabel).toBeVisible()
+    const unitsGroup = screen.getByRole('group', { name: 'Units' })
+    expect(unitsGroup).toHaveAttribute('aria-labelledby', unitsLabel.id)
     expect(button('in')).toHaveAttribute('aria-pressed', 'true')
     expect(button('mm')).toHaveAttribute('aria-pressed', 'false')
+    expect(button(/Walnut & Maple Butcher Block/).textContent).toContain('≈')
     expect(stored()).toBeNull()
   })
 
@@ -73,7 +77,7 @@ describe('welcome view', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Units set to millimetres.')
     expect(button(/Walnut & Maple Prep Board/).textContent).toContain('mm')
     expect(button(/Classic Striped Serving Board/).textContent).toContain('mm')
-    expect(button(/Metric Butcher Block/).textContent).toContain('mm')
+    expect(button(/Walnut & Maple Butcher Block/).textContent).toContain('mm')
 
     await user.click(button('Start blank board'))
     const created = library().designs[0]!
@@ -82,10 +86,10 @@ describe('welcome view', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Untitled board' })).toHaveFocus()
   })
 
-  it('an untouched toggle opens the metric example in mm and the others in inches', async () => {
+  it('an untouched toggle opens every starter in inches', async () => {
     const { user, unmount } = open()
-    await user.click(button(/Metric Butcher Block/))
-    expect(library().designs[0]!.unit).toBe('mm')
+    await user.click(button(/Walnut & Maple Butcher Block/))
+    expect(library().designs[0]!.unit).toBe('in')
     unmount()
 
     localStorage.clear()
@@ -98,6 +102,22 @@ describe('welcome view', () => {
     const third = open()
     await third.user.click(button(/Classic Striped Serving Board/))
     expect(library().designs[0]!.unit).toBe('in')
+  })
+
+  it('returning to in restores the first-load cards', async () => {
+    const { user } = open()
+    const cardTexts = () => [
+      button(/Walnut & Maple Prep Board/).textContent,
+      button(/Classic Striped Serving Board/).textContent,
+      button(/Walnut & Maple Butcher Block/).textContent,
+    ]
+    const initial = cardTexts()
+
+    await user.click(button('mm'))
+    expect(cardTexts()).not.toEqual(initial)
+
+    await user.click(button('in'))
+    expect(cardTexts()).toEqual(initial)
   })
 
   it('a valid design file imports, opens and moves focus to its heading', async () => {
@@ -161,9 +181,9 @@ describe('welcome view', () => {
 
     expect(valueFor('Finished size (L × W × T)').textContent).toBe(sizes(summary.finishedLengthUm, summary.finishedWidthUm, summary.finishedThicknessUm))
     expect(valueFor('Rough glue-up size (L × W × T)').textContent).toBe(sizes(summary.roughLengthUm, summary.roughWidthUm, summary.roughThicknessUm))
-    for (const key of ['kerfUm', 'jointingUm', 'flatteningUm', 'endTrimUm'] as const) {
-      expect(valueFor(ALLOWANCE_INFO[key].label).textContent).toBe(size(design.allowances[key]))
-    }
+    expect(valueFor('Milling & saw allowances').textContent).toBe(
+      `${size(design.allowances.kerfUm)} kerf · ${size(design.allowances.jointingUm)} jointing · ${size(design.allowances.flatteningUm)} flattening · ${size(design.allowances.endTrimUm)} end trim`,
+    )
     expect(valueFor('Strips').textContent).toBe(String(summary.stripCount))
     expect(valueFor('Lumber boards').textContent).toBe(String(summary.boardsRequired))
     expect(valueFor('Build steps').textContent).toBe(String(recipe.steps.length))
@@ -172,21 +192,26 @@ describe('welcome view', () => {
     expect(stored()).toBeNull()
   })
 
-  it('preview follows the chosen unit', async () => {
+  it('preview follows the chosen unit with the native sample board', async () => {
     const { user } = open()
-    const design = EXAMPLE_BOARDS[0].create()
-    const recipe = generateBoardRecipe(design)
-    if (!recipe.buildable) throw new Error('Expected sample board to be buildable')
+    const metric = EXAMPLE_BOARDS[2].create()
+    const recipe = generateBoardRecipe(metric)
+    if (!recipe.buildable) throw new Error('Expected metric sample board to be buildable')
     const { summary } = recipe
     const preview = screen.getByRole('region', { name: 'What the shop recipe includes' })
     const facts = preview.querySelector('.recipe__facts') as HTMLElement
     const valueFor = (label: string) => within(facts).getByText(label).nextElementSibling!
 
     await user.click(button('mm'))
+    expect(within(preview).getByText(`Worked from the ${metric.name} example.`)).toBeInTheDocument()
     const mm = (um: number) => formatMeasurement(um, 'mm')
     expect(valueFor('Finished size (L × W × T)')).toHaveTextContent([summary.finishedLengthUm, summary.finishedWidthUm, summary.finishedThicknessUm].map(mm).join(' × '))
     expect(valueFor('Rough glue-up size (L × W × T)')).toHaveTextContent([summary.roughLengthUm, summary.roughWidthUm, summary.roughThicknessUm].map(mm).join(' × '))
-    expect(valueFor(ALLOWANCE_INFO.kerfUm.label)).toHaveTextContent(mm(design.allowances.kerfUm))
+    expect(valueFor('Milling & saw allowances').textContent).toBe(
+      `${mm(metric.allowances.kerfUm)} kerf · ${mm(metric.allowances.jointingUm)} jointing · ${mm(metric.allowances.flatteningUm)} flattening · ${mm(metric.allowances.endTrimUm)} end trim`,
+    )
+    const boards = summary.boardsRequired
+    expect(within(preview).getByText(`Showing 1 of ${boards} lumber board${boards === 1 ? '' : 's'} in this plan. Hatched areas are offcuts.`)).toBeInTheDocument()
     expect(stored()).toBeNull()
   })
 
@@ -202,7 +227,13 @@ describe('welcome view', () => {
     expect(within(preview).getAllByRole('figure')).toHaveLength(1)
     expect(within(preview).getByRole('heading', { level: 3, name: `${material.speciesName} board 1 of ${layout.plans.length}` })).toBeInTheDocument()
     expect(within(preview).getAllByRole('img')).toHaveLength(1)
-    expect(within(preview).getByText(/Hatched areas are offcuts\./)).toBeInTheDocument()
-    expect(within(preview).getByText(/Swipe the drawing sideways to see the whole board\./)).toBeInTheDocument()
+    const figure = within(preview).getByRole('figure')
+    const boards = recipe.summary.boardsRequired
+    expect(within(preview).getByText(`Showing 1 of ${boards} lumber board${boards === 1 ? '' : 's'} in this plan. Hatched areas are offcuts.`)).toBeInTheDocument()
+    const swipe = within(figure).getByText('Swipe the drawing sideways to see the whole board.')
+    const caption = figure.querySelector('figcaption')!
+    const drawing = within(figure).getByRole('region', { name: /drawing$/ })
+    expect(caption.compareDocumentPosition(swipe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(swipe.compareDocumentPosition(drawing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

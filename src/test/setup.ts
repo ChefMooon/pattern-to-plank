@@ -11,3 +11,6 @@ HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement)
 HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
   this.open = false
 })
+
+// jsdom does not implement window.scrollTo.
+window.scrollTo = () => {}

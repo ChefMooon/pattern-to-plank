@@ -2,13 +2,14 @@
 // the screen and for black-and-white paper.
 import { Printer, Warning } from '@phosphor-icons/react'
 import { Link } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ButtonLink } from '@/components/ui/button-link'
+import { sampleBoard } from '@/domain/cutting-board/examples'
 import { generateBoardRecipe, type BoardRecipeResult } from '@/domain/cutting-board/recipe'
-import type { UnitSystem } from '@/domain/cutting-board/types'
+import type { CuttingBoardDesignV1, UnitSystem } from '@/domain/cutting-board/types'
 import { ALLOWANCE_INFO } from '@/domain/shared/allowances'
 import type { LockedLibrary } from '@/domain/shared/storage'
 import { formatMeasurement } from '@/domain/shared/units'
@@ -44,11 +45,10 @@ function RecoveryWarning({ recovery }: { recovery: LockedLibrary }) {
   )
 }
 
-function Recipe({ recipe }: { recipe: BoardRecipeResult }) {
+function Recipe({ recipe, design }: { recipe: BoardRecipeResult; design: CuttingBoardDesignV1 }) {
   const { summary, stripList, materialList, stockLayouts, steps, warnings } = recipe
   const size = (um: number) => formatMeasurement(um, summary.unit)
   const sizes = (...values: number[]) => values.map(size).join(' × ')
-  const { design } = useBoardStore()
 
   const notices = warnings.filter((issue) => issue.code === 'short-piece' || issue.code === 'narrow-rip')
   const groups = stripGroups(recipe)
@@ -205,17 +205,27 @@ function Recipe({ recipe }: { recipe: BoardRecipeResult }) {
 }
 
 export function RecipePage() {
-  const { design, recipe: storeRecipe, savedDesigns, recovery, saveError, announcement, deletedElsewhere, startUnit, setStartUnit, updateDesign } = useBoardStore()
+  const { design, recipe: storeRecipe, savedDesigns, recovery, saveError, announcement, deletedElsewhere, startUnit, setStartUnit, updateDesign, announce } = useBoardStore()
+  const [detachedUnit, setDetachedUnit] = useState<{ id: string; unit: UnitSystem } | null>(null)
 
   // With nothing saved, changing the design would save the board and remove the Designer's first-open
-  // picker, so the unit stays in the session.
+  // picker, so the unit stays in the session. A design deleted elsewhere keeps its own board and unit.
   const saved = savedDesigns.length > 0
-  const unit = saved ? design.unit : (startUnit ?? design.unit)
-  const recipe = useMemo(() => (unit === design.unit ? storeRecipe : generateBoardRecipe({ ...design, unit })), [design, unit, storeRecipe])
+  const sample = !saved && !deletedElsewhere
+  const sampleDesign = useMemo(() => (sample ? sampleBoard(startUnit) : null), [sample, startUnit])
+  const source = sampleDesign ?? design
+  const unit = saved ? design.unit : sample ? startUnit : (detachedUnit?.id === design.id ? detachedUnit.unit : design.unit)
+  const recipe = useMemo(() => {
+    if (!sample && unit === design.unit) return storeRecipe
+    return generateBoardRecipe(unit === source.unit ? source : { ...source, unit })
+  }, [design.unit, sample, source, storeRecipe, unit])
 
   function setUnit(value: UnitSystem, message: string) {
     if (saved) return updateDesign({ ...design, unit: value }, message)
-    setStartUnit(value, message)
+    if (sample) return setStartUnit(value, message)
+    if (value === unit) return
+    setDetachedUnit({ id: design.id, unit: value })
+    announce(message)
   }
 
   return (
@@ -244,10 +254,10 @@ export function RecipePage() {
         </Alert>
       )}
 
-      <h1>{design.name}</h1>
+      <h1>{source.name}</h1>
 
       {recipe.buildable ? (
-        <Recipe recipe={recipe} />
+        <Recipe recipe={recipe} design={source} />
       ) : (
         <>
           <div>

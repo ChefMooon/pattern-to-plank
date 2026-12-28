@@ -1,14 +1,16 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { navItems } from '@/components/nav-items'
 import { EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
+import { generateBoardRecipe } from '@/domain/cutting-board/recipe'
 import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
 import { STORAGE_KEY } from '@/domain/shared/storage'
 import { umFromInches, umFromMillimeters } from '@/domain/shared/units'
 import { BoardEditorPage } from './board-editor-page'
+import * as boardStore from './board-store'
 import { BoardStoreProvider } from './board-store'
 import { RecipePage } from './recipe-page'
 
@@ -160,7 +162,8 @@ describe('recipe page', () => {
     await user.click(screen.getByRole('button', { name: 'mm' }))
 
     expect(screen.getByRole('button', { name: 'mm' })).toHaveAttribute('aria-pressed', 'true')
-    expect(rows('Strip list')[1]).toHaveTextContent('38.1 mm')
+    expect(screen.getByRole('heading', { level: 1, name: 'Walnut & Maple Butcher Block' })).toBeInTheDocument()
+    expect(rows('Strip list')[1]).toHaveTextContent('25 mm')
     expect(screen.getByRole('status')).toHaveTextContent('Units set to millimetres.')
     expect(write).not.toHaveBeenCalled()
     expect(localStorage.length).toBe(0)
@@ -194,8 +197,67 @@ describe('recipe page', () => {
     rerender(<RecipePage />)
 
     expect(screen.getByRole('button', { name: 'mm' })).toHaveAttribute('aria-pressed', 'true')
-    expect(rows('Strip list')[1]).toHaveTextContent('38.1 mm')
+    expect(screen.getByRole('heading', { level: 1, name: 'Walnut & Maple Butcher Block' })).toBeInTheDocument()
+    expect(rows('Strip list')[1]).toHaveTextContent('25 mm')
     expect(localStorage.length).toBe(0)
+  })
+
+  it('keeps the open design and its unit when deleted elsewhere, writing nothing', async () => {
+    const metric = EXAMPLE_BOARDS[2].create()
+    metric.name = 'Saved metric board'
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 1, activeDesignId: metric.id, designs: [metric] }))
+    const { user } = open()
+
+    localStorage.removeItem(STORAGE_KEY)
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Saved metric board' })).toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'mm' })).toHaveAttribute('aria-pressed', 'true')
+    expect(rows('Strip list')[1]).toHaveTextContent('25 mm')
+    expect(localStorage.length).toBe(0)
+
+    const write = vi.spyOn(Storage.prototype, 'setItem')
+    await user.click(screen.getByRole('button', { name: 'in' }))
+    expect(screen.getByRole('button', { name: 'in' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { level: 1, name: 'Saved metric board' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Units set to inches.')
+    expect(write).not.toHaveBeenCalled()
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('does not carry a detached unit override onto a different design id', async () => {
+    const first = EXAMPLE_BOARDS[2].create()
+    first.name = 'First metric board'
+    const second = EXAMPLE_BOARDS[2].create()
+    second.name = 'Second metric board'
+
+    const makeValue = (design: CuttingBoardDesignV1) => ({
+      design,
+      recipe: generateBoardRecipe(design),
+      savedDesigns: [],
+      recovery: null,
+      saveError: null,
+      announcement: '',
+      deletedElsewhere: true,
+      startUnit: 'in' as const,
+      setStartUnit: vi.fn(),
+      updateDesign: vi.fn(),
+      announce: vi.fn(),
+    }) as unknown as ReturnType<typeof boardStore.useBoardStore>
+
+    const spy = vi.spyOn(boardStore, 'useBoardStore').mockReturnValue(makeValue(first))
+    const { user, rerender } = open()
+
+    await user.click(screen.getByRole('button', { name: 'in' }))
+    expect(screen.getByRole('button', { name: 'in' })).toHaveAttribute('aria-pressed', 'true')
+    expect(rows('Strip list')[1]).not.toHaveTextContent('25 mm')
+
+    spy.mockReturnValue(makeValue(second))
+    rerender(<RecipePage />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Second metric board' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'mm' })).toHaveAttribute('aria-pressed', 'true')
+    expect(rows('Strip list')[1]).toHaveTextContent('25 mm')
   })
 
   it('saves the unit of a saved design', async () => {
