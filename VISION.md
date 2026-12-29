@@ -39,7 +39,7 @@ Each kind of project owns its editor and shares species, units, stock and allowa
 ## Scope
 It is not a general cutlist planner; that is PlankPlan Studio.
 It is not a pattern art tool; that is Mooon Gen.
-It is not a 3D modeller, a shop, or a community site.
+It is not a 3D modeller (an honest 3D preview of the board you designed is in scope; freeform 3D CAD modelling is not), a shop, or a community site.
 It does not handle angled or curved cuts.
 
 A change aligns when it makes a flat glue-up easier to design, uses more of the wood at hand, or makes the plan more accurate to build from.

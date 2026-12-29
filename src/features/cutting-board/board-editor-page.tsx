@@ -1,19 +1,22 @@
 // The designer workspace: toolbar, buildability status, board drawing and inspector, with the
 // first-open welcome view and the notice for saved data that cannot be read.
 import { ArrowClockwise, ArrowCounterClockwise, CheckCircle, DownloadSimple, FlipVertical, FolderOpen, PencilSimple, Plus, SlidersHorizontal, Warning } from '@phosphor-icons/react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ButtonLink } from '@/components/ui/button-link'
 import { Disclosure } from '@/components/ui/disclosure'
 import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
+import { buildBoard3DLayout } from '@/domain/cutting-board/board-3d-model'
 import { isPalindrome, MAX_MIRROR_STRIPS, mirrorAndDouble, mirrorAroundCenter, reverseStrips } from '@/domain/cutting-board/editing'
-import type { BoardStrip, GrainMode, SpeciesId, UnitSystem } from '@/domain/cutting-board/types'
+import type { BoardStrip, CuttingBoardDesignV1, GrainMode, SpeciesId, UnitSystem } from '@/domain/cutting-board/types'
 import type { LockedLibrary } from '@/domain/shared/storage'
 import { createId } from '@/domain/shared/id'
 import { speciesName } from '@/domain/shared/species'
 import { formatMeasurement, stepMeasurement, umFromInches, umFromMillimeters } from '@/domain/shared/units'
+import { BoardAxonometricSvg } from './board-axonometric-svg'
 import { BoardCanvas, BoardMiniature } from './board-canvas'
 import { useBoardStore } from './board-store'
 import { DesignsModal, downloadText } from './designs-modal'
@@ -112,18 +115,141 @@ function RecoveryNotice({ onStart }: {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
+export const board3DViewportLoader = {
+  load: () => import('./board-3d-viewport'),
+}
+
+function createLazyBoard3DViewport() {
+  return lazy(() => board3DViewportLoader.load())
+}
+
+const CAMERA_PRESET_LABELS = ['3/4 Bench', 'Top', 'End', 'Side'] as const
+const BOARD_3D_HINT =
+  'Drag to orbit, scroll to zoom, tap a strip to select. Keys: arrows orbit, +/- zoom, 1–4 views, 0 reset.'
+
+/** Returns true when an error looks like a network or dynamic-import chunk load failure. */
+function isChunkLoadError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  return /chunk|dynamically imported module|importing a module script failed|unable to preload|failed to fetch|load failed|network|offline/i.test(
+    `${error.name} ${error.message}`,
+  )
+}
+
+/** Loading placeholder sized to match the full `.board-3d` footprint so Suspense swap causes no layout jump. */
+export function Board3DLoadingPanel() {
+  return (
+    <div className="board-3d board-3d--loading" aria-busy="true">
+      <div className="board-3d__stage board-3d__loading">
+        <Spinner label="Loading 3D preview" />
+        <p className="board-3d__loading-text">Loading 3D preview…</p>
+      </div>
+      <div className="board-3d__toolbar">
+        <div className="board-3d__presets" role="group" aria-label="3D camera views">
+          {CAMERA_PRESET_LABELS.map((label) => (
+            <Button key={label} variant="outline" disabled>
+              {label}
+            </Button>
+          ))}
+          <Button variant="outline" disabled>
+            Reset
+          </Button>
+        </div>
+      </div>
+      <p className="board-3d__hint">{BOARD_3D_HINT}</p>
+    </div>
+  )
+}
+
+type Board3DErrorBoundaryProps = {
+  design?: CuttingBoardDesignV1
+  invalidStripIds?: ReadonlySet<string>
+  onReturnTo2D: () => void
+  children: ReactNode
+}
+
+type Board3DErrorBoundaryState = {
+  hasError: boolean
+  error: unknown
+}
+
+export class Board3DErrorBoundary extends Component<Board3DErrorBoundaryProps, Board3DErrorBoundaryState> {
+  override state: Board3DErrorBoundaryState = { hasError: false, error: null }
+
+  static getDerivedStateFromError(error: unknown): Board3DErrorBoundaryState {
+    return { hasError: true, error }
+  }
+
+  override render() {
+    if (this.state.hasError) {
+      const chunkError = isChunkLoadError(this.state.error)
+      const fallbackLayout = this.props.design
+        ? buildBoard3DLayout(this.props.design, this.props.invalidStripIds)
+        : null
+      return (
+        <div className="board-3d board-3d--fallback">
+          <Alert variant="warning" role="alert">
+            <p className="editor__alert-title">
+              <Warning aria-hidden="true" weight="bold" />
+              {chunkError
+                ? '3D preview could not be loaded while offline. Your board design is safe.'
+                : '3D preview encountered an error. Your board design is safe — continue editing in 2D.'}
+            </p>
+            {fallbackLayout && !fallbackLayout.empty && (
+              <BoardAxonometricSvg layout={fallbackLayout} className="board-3d__fallback-svg" />
+            )}
+            <div className="editor__alert-action action-row">
+              {chunkError && (
+                <Button variant="outline" onClick={() => window.location.reload()}>
+                  Reload page
+                </Button>
+              )}
+              <Button variant="default" onClick={this.props.onReturnTo2D}>Return to 2D board</Button>
+            </div>
+          </Alert>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 export function BoardEditorPage() {
-  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, deletedElsewhere, updateDesign, renameDesign, undo, redo } = useBoardStore()
+  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, deletedElsewhere, updateDesign, renameDesign, undo, redo, announce } = useBoardStore()
   const { strips, unit, grain } = design
   const phoneToolbar = usePhoneToolbar()
   const renameButtonRef = useRef<HTMLButtonElement>(null)
+  const view2DButtonRef = useRef<HTMLButtonElement>(null)
   const rename = useRenameTitle(design.id, design.name, renameDesign, renameButtonRef)
 
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d')
+  const [view3DAttempt, setView3DAttempt] = useState(0)
+  const [LazyBoard3DViewport, setLazyBoard3DViewport] = useState(() => createLazyBoard3DViewport())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusToken, setFocusToken] = useState(0)
   const [stockRequest, setStockRequest] = useState<{ speciesId: SpeciesId; token: number } | null>(null)
   const selected = strips.find((strip) => strip.id === selectedId) ?? strips[0] ?? null
   const focusStrip = () => setFocusToken((token) => token + 1)
+
+  function selectViewMode(next: '2d' | '3d') {
+    if (next === viewMode) return
+    if (next === '3d') {
+      setView3DAttempt((attempt) => attempt + 1)
+      setLazyBoard3DViewport(() => createLazyBoard3DViewport())
+    }
+    setViewMode(next)
+    announce(next === '3d' ? 'Switched to 3D board preview.' : 'Switched to 2D board editor.')
+  }
+
+  function returnTo2D() {
+    if (viewMode !== '2d') {
+      setViewMode('2d')
+      announce('Switched to 2D board editor.')
+    }
+    requestAnimationFrame(() => {
+      view2DButtonRef.current?.focus()
+    })
+  }
 
   const [designsOpen, setDesignsOpen] = useState(false)
   const [temporary, setTemporary] = useState(false)
@@ -287,6 +413,10 @@ export function BoardEditorPage() {
     },
   ]
 
+  const invalidStripIds = useMemo(
+    () => new Set(recipe.errors.flatMap((issue) => issue.stripIds ?? [])),
+    [recipe.errors],
+  )
   const size = (um: number) => formatMeasurement(um, unit)
   const { summary } = recipe
   const partialCost = summary.unpricedSpeciesIds.length > 0
@@ -301,6 +431,15 @@ export function BoardEditorPage() {
       : hasNarrowRip
         ? 'Safety: narrow rips'
         : null
+
+  function selectStripFrom3D(stripId: string) {
+    setSelectedId(stripId)
+    const index = indexOf(stripId)
+    const strip = strips[index]
+    if (strip) {
+      announce(`Selected strip #${index + 1} (${speciesName(strip.speciesId)}).`)
+    }
+  }
 
   return (
     <div className="editor">
@@ -329,6 +468,25 @@ export function BoardEditorPage() {
                   <span>{short}<span className="editor__grain-suffix">{suffix}</span></span>
                 </Button>
               ))}
+            </div>
+            <div className="editor__segment editor__segment--view" role="group" aria-label="View">
+              <Button
+                ref={view2DButtonRef}
+                className="mono"
+                variant={viewMode === '2d' ? 'default' : 'outline'}
+                aria-pressed={viewMode === '2d'}
+                onClick={() => selectViewMode('2d')}
+              >
+                2D
+              </Button>
+              <Button
+                className="mono"
+                variant={viewMode === '3d' ? 'default' : 'outline'}
+                aria-pressed={viewMode === '3d'}
+                onClick={() => selectViewMode('3d')}
+              >
+                3D
+              </Button>
             </div>
             <div className="editor__segment editor__segment--unit" role="group" aria-label="Units">
               {UNITS.map(([value, message]) => (
@@ -470,18 +628,42 @@ export function BoardEditorPage() {
                 </ul>
               </Disclosure>
             )}
-            <BoardCanvas
-              selectedId={selected?.id ?? null}
-              maxWidthUm={MAX_WIDTH_UM[unit]}
-              invalidStripIds={new Set(recipe.errors.flatMap((issue) => issue.stripIds ?? []))}
-              focusToken={focusToken}
-              onSelect={setSelectedId}
-              onFocusStrip={focusStrip}
-              onMove={moveStrip}
-              onStep={stepWidth}
-              onDelete={deleteStrip}
-              onAdd={addStrip}
-            />
+            {viewMode === '2d' ? (
+              <BoardCanvas
+                selectedId={selected?.id ?? null}
+                maxWidthUm={MAX_WIDTH_UM[unit]}
+                invalidStripIds={invalidStripIds}
+                focusToken={focusToken}
+                onSelect={setSelectedId}
+                onFocusStrip={focusStrip}
+                onMove={moveStrip}
+                onStep={stepWidth}
+                onDelete={deleteStrip}
+                onAdd={addStrip}
+              />
+            ) : (
+              <Board3DErrorBoundary
+                key={view3DAttempt}
+                design={design}
+                invalidStripIds={invalidStripIds}
+                onReturnTo2D={returnTo2D}
+              >
+                <Suspense fallback={<Board3DLoadingPanel />}>
+                  <LazyBoard3DViewport
+                    design={design}
+                    designId={design.id}
+                    selectedId={selected?.id ?? null}
+                    invalidStripIds={invalidStripIds}
+                    onSelect={selectStripFrom3D}
+                    onAddStrip={addStrip}
+                    onUndo={undo}
+                    onRedo={redo}
+                    onAnnounce={announce}
+                    onReturnTo2D={returnTo2D}
+                  />
+                </Suspense>
+              </Board3DErrorBoundary>
+            )}
           </div>
           <StripInspector
             key={design.id}

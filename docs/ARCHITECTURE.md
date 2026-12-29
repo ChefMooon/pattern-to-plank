@@ -42,9 +42,9 @@ modules. Vite applies the React plugin and an `@` alias to `src/`.
 | `src/routeTree.gen.ts` | Generated TanStack route registration | Manual edits |
 | `src/components/` | Shared site header, footer, navigation items, theme behavior, reusable controls, and state panels | Product-specific route composition |
 | `src/components/ui/` | Native, accessible primitives and interaction behavior | Route-owned data rules |
-| `src/features/cutting-board/` | Designer, welcome view, Recipe page, Saved Designs dialog, starter picker, inline title rename (`rename-title.tsx`), species swatch picker (`species-picker.tsx`), phone toolbar hook (`use-phone-toolbar.ts`), currency formatter (`money.ts`), stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
+| `src/features/cutting-board/` | Designer, welcome view, Recipe page, Saved Designs dialog, starter picker, inline title rename (`rename-title.tsx`), species swatch picker (`species-picker.tsx`), phone toolbar hook (`use-phone-toolbar.ts`), currency formatter (`money.ts`), lazy 3D board viewport (`board-3d-viewport.tsx` and `three/` scene controller, camera presets, geometry builders, procedural wood materials), stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
 | `src/domain/shared/` | Units and exact fit arithmetic, species catalog, allowances, ids and versioned storage | React or cutting-board UI |
-| `src/domain/cutting-board/` | Board types, geometry, validation, editing helpers (`editing.ts`), `cutlist-core` adapter, recipe, example boards and undo history | React or browser storage access |
+| `src/domain/cutting-board/` | Board types, geometry, 3D layout model (`board-3d-model.ts`), validation, editing helpers (`editing.ts`), `cutlist-core` adapter, recipe, example boards and undo history | React or browser storage access |
 | `content/posts/` | One Markdown file per post | Code, or formats outside the supported Markdown subset |
 | `vite-plugins/` | Build-time content loading, validation and draft exclusion for `virtual:updates-content` | Browser or React code |
 | `src/domain/updates/` | Changelog, post and Markdown parsing, content types and lookup | React or Node APIs |
@@ -151,7 +151,13 @@ The app declares no environment variables. The browser test configuration reads
   names.
 - Light and dark themes preserve the shared CSS tokens and readable contrast.
 - Every route prints light, black on white: `src/styles/base.css` overrides the
-  color tokens and the theme's inline `color-scheme` in print.
+  color tokens and the theme's inline `color-scheme` in print. The 3D board view
+  hides its WebGL canvas and camera toolbar in `@media print` and renders a
+  static axonometric SVG fallback instead.
+- The 3D board viewport (`board-3d-viewport.tsx`) is loaded lazily via
+  `React.lazy` behind `Board3DErrorBoundary`, keeps `three` isolated in
+  `src/features/cutting-board/three/`, and computes millimeter geometry from the
+  pure domain model in `src/domain/cutting-board/board-3d-model.ts`.
 - The theme bootstrap and provider use the same storage key and theme values.
 - `dist/` is build output and must not be edited as source.
 - Nested route refreshes require static-host fallback to `index.html`.
@@ -178,8 +184,13 @@ strip size, and gives unpriced stock a stand-in price that only ranks layouts an
 is never shown.
 
 Fontsource supplies Inter Variable locally. Phosphor supplies the default
-icon library. ESLint, Vitest, Testing Library, jsdom, and Playwright provide
-source validation and automated tests.
+icon library. `three` (with `@types/three` in `devDependencies`) provides
+imperative WebGL 3D rendering for the lazy 3D board preview. It is imported
+only via named ES imports inside `src/features/cutting-board/three/` and
+loaded asynchronously behind a dynamic import so it stays isolated in its own
+lazy chunk and is never fetched on initial `/` or `/recipe` visits. ESLint,
+Vitest, Testing Library, jsdom, and Playwright provide source validation and
+automated tests.
 
 The app includes no backend SDK or remote application service.
 

@@ -13,7 +13,7 @@
   .editor__title .badge { min-width: 7rem; justify-content: center; }
 }
 .editor__segment { display: flex; gap: var(--space-1); }
-.editor__segment--unit .button { min-width: 2.5rem; }
+.editor__segment--unit .button, .editor__segment--view .button { min-width: 2.5rem; }
 .editor__workspace { display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
 /* A growing strip must not scroll the page under the finger that is resizing it. */
 .editor__workspace { overflow-anchor: none; }
@@ -179,6 +179,8 @@
   .editor__toolbar .action-row { gap: var(--space-2); }
   .editor__toolbar .button { min-height: 2rem; padding: var(--space-1) var(--space-2); font-size: 0.8125rem; }
   .editor__toolbar .button--icon { width: 2rem; padding: 0; }
+  .editor__grain-suffix { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .editor__segment--unit .button, .editor__segment--view .button { min-width: 2rem; }
   .editor__bench { gap: var(--space-1); padding: var(--space-2) var(--space-3) var(--space-3); }
   .editor__summary { flex-wrap: nowrap; gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-2); line-height: 1.2; }
   .editor__figures { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0.125rem var(--space-2); }
@@ -218,7 +220,7 @@
   .editor__figures { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
   .drawing--uneven .ruler--width .ruler__scale { visibility: hidden; }
   .board-miniature { display: flex; }
-  .editor__segment--unit .button { min-width: 2.75rem; }
+  .editor__segment--unit .button, .editor__segment--view .button { min-width: 2.75rem; }
   .inspector__step { min-width: 5.5rem; }
 }
 /* Board and controls side by side: the controls scroll on their own, so they stay beside any strip. */
@@ -251,7 +253,7 @@
   .editor__toolbar .button--icon { width: 2.75rem; }
   .editor__toolbar, .editor__toolbar .action-row { gap: var(--space-1); }
   .editor__toolbar-row { display: flex; flex-basis: 100%; align-items: center; gap: var(--space-1); }
-  .editor__toolbar-row--view { justify-content: space-between; }
+  .editor__toolbar-row--view { justify-content: space-between; flex-wrap: nowrap; }
   .editor__toolbar .button:not(.button--icon) svg { display: none; }
   .editor__toolbar .button.editor__compact { width: 2.75rem; padding-inline: 0; }
   .editor__toolbar .button.editor__compact svg { display: block; }
@@ -289,4 +291,26 @@
 @media (pointer: coarse) and (max-width: 479.98px) {
   .strip__resize { left: auto; right: var(--space-3); }
   .strip__resize::before { left: auto; right: 0; width: 3rem; }
+}
+
+.board-3d { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; max-width: 56rem; margin-inline: auto; }
+.board-3d__stage { position: relative; width: 100%; height: clamp(20rem, 56vh, 32rem); overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--well); }
+.board-3d__stage:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.board-3d__canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.board-3d__loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); color: var(--text-secondary); }
+.board-3d__loading-text { margin: 0; font-size: 0.875rem; }
+.board-3d__overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-4); background: var(--well); text-align: center; }
+.board-3d__overlay-panel { display: grid; justify-items: center; gap: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--space-4); color: var(--foreground); }
+.board-3d__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.board-3d__presets { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.board-3d__hint { margin: 0; color: var(--muted-foreground); font-size: 0.8125rem; }
+.board-3d__fallback-svg { display: block; width: 100%; max-width: 28rem; height: auto; margin-top: var(--space-3); }
+.board-3d__print { display: none; }
+@media (max-width: 40rem) {
+  .board-3d__stage { height: clamp(14.5rem, 40dvh, 19rem); }
+}
+@media print {
+  .board-3d__stage, .board-3d__toolbar, .board-3d__hint { display: none; }
+  .board-3d__print { display: block; }
+  .board-3d__print svg { display: block; width: 100%; max-width: 32rem; height: auto; margin-inline: auto; color: #000000; }
 }

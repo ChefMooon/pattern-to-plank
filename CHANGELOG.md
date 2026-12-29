@@ -27,6 +27,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - `Open Lumber stock` action button directly inside stock-related build error alerts.
 - Per-species board count, board-feet, and estimated cost lines in Lumber stock.
 - `Board and stock settings` jump button in the summary bar at narrow widths (`max-width: 40rem`) to scroll straight to board and stock settings.
+- On-demand lazy 3D board preview behind the toolbar's `2D | 3D` view toggle, with camera preset buttons (`3/4 Bench`, `Top`, `End`, `Side`, `Reset`), keyboard orbit/zoom/view shortcuts, procedural wood grain materials, WebGL-unavailable and offline chunk fallbacks with a static axonometric SVG, and print-safe SVG output.
 
 ### Changed
 
