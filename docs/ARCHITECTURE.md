@@ -22,7 +22,9 @@ post) and `/about`. The header navigation links the four top-level pages.
 The code for boards is split in two. `src/domain/` is plain TypeScript with no
 React: `src/domain/shared/` holds units, species, allowances, ids and versioned
 storage, and `src/domain/cutting-board/` holds board types, geometry, validation,
-the stock layout adapter, recipe generation, example boards and undo history.
+editing helpers (`editing.ts` for symmetry, reverse, palindrome, `MAX_MIRROR_STRIPS`,
+`maxStripWidth`, and `maxFaceThickness`), the stock layout adapter, recipe generation,
+example boards and undo history.
 `src/features/cutting-board/` holds the board UI. One store there, provided by the
 root route, keeps the open design, its history and the saved designs for both `/`
 and `/recipe`.
@@ -40,9 +42,9 @@ modules. Vite applies the React plugin and an `@` alias to `src/`.
 | `src/routeTree.gen.ts` | Generated TanStack route registration | Manual edits |
 | `src/components/` | Shared site header, footer, navigation items, theme behavior, reusable controls, and state panels | Product-specific route composition |
 | `src/components/ui/` | Native, accessible primitives and interaction behavior | Route-owned data rules |
-| `src/features/cutting-board/` | Designer, welcome view, Recipe page, Saved Designs dialog, starter picker, stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
+| `src/features/cutting-board/` | Designer, welcome view, Recipe page, Saved Designs dialog, starter picker, inline title rename (`rename-title.tsx`), species swatch picker (`species-picker.tsx`), phone toolbar hook (`use-phone-toolbar.ts`), currency formatter (`money.ts`), stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
 | `src/domain/shared/` | Units and exact fit arithmetic, species catalog, allowances, ids and versioned storage | React or cutting-board UI |
-| `src/domain/cutting-board/` | Board types, geometry, validation, `cutlist-core` adapter, recipe, example boards and undo history | React or browser storage access |
+| `src/domain/cutting-board/` | Board types, geometry, validation, editing helpers (`editing.ts`), `cutlist-core` adapter, recipe, example boards and undo history | React or browser storage access |
 | `content/posts/` | One Markdown file per post | Code, or formats outside the supported Markdown subset |
 | `vite-plugins/` | Build-time content loading, validation and draft exclusion for `virtual:updates-content` | Browser or React code |
 | `src/domain/updates/` | Changelog, post and Markdown parsing, content types and lookup | React or Node APIs |
@@ -270,7 +272,7 @@ import { DropdownMenu } from '@/components/ui/dropdown-menu'
 ]} />
 ```
 
-Each item needs a stable `id`, visible text `label`, and either `onSelect` or `href`; optional `icon` content is decorative. Links render as native anchors and preserve modified clicks, `target`, `rel`, and `download`. Local `href` links perform normal document navigation. `align` accepts `start` (default) or `end`; `disabled` disables the trigger and `variant` accepts the shared Button variants.
+Each item needs a stable `id`, visible text `label`, and either `onSelect` or `href`; optional `icon` content is decorative. Links render as native anchors and preserve modified clicks, `target`, `rel`, and `download`. Local `href` links perform normal document navigation. `align` accepts `start` (default) or `end`; `disabled` disables the trigger, `variant` accepts the shared Button variants, and optional `icon` and `className` props customize the trigger button (for example, compact icon-only mode on phones).
 
 The component requires browser support for the native Popover API, renders in the top layer to avoid ancestor clipping, and stays within the visible viewport. Opening focuses an enabled item (or the menu when empty); arrow keys, Home/End, and typeahead navigate. Escape, Tab, selection, and outside interaction close it. Nested menus and form selection are intentionally unsupported.
 

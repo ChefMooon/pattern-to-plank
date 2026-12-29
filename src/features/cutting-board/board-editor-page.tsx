@@ -1,12 +1,15 @@
 // The designer workspace: toolbar, buildability status, board drawing and inspector, with the
 // first-open welcome view and the notice for saved data that cannot be read.
-import { ArrowClockwise, ArrowCounterClockwise, CheckCircle, DownloadSimple, FolderOpen, Plus, Warning } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowCounterClockwise, CheckCircle, DownloadSimple, FlipVertical, FolderOpen, PencilSimple, Plus, SlidersHorizontal, Warning } from '@phosphor-icons/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ButtonLink } from '@/components/ui/button-link'
-import type { BoardStrip, GrainMode, UnitSystem } from '@/domain/cutting-board/types'
+import { Disclosure } from '@/components/ui/disclosure'
+import { DropdownMenu, type DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { isPalindrome, MAX_MIRROR_STRIPS, mirrorAndDouble, mirrorAroundCenter, reverseStrips } from '@/domain/cutting-board/editing'
+import type { BoardStrip, GrainMode, SpeciesId, UnitSystem } from '@/domain/cutting-board/types'
 import type { LockedLibrary } from '@/domain/shared/storage'
 import { createId } from '@/domain/shared/id'
 import { speciesName } from '@/domain/shared/species'
@@ -14,7 +17,10 @@ import { formatMeasurement, stepMeasurement, umFromInches, umFromMillimeters } f
 import { BoardCanvas, BoardMiniature } from './board-canvas'
 import { useBoardStore } from './board-store'
 import { DesignsModal, downloadText } from './designs-modal'
+import { money } from './money'
+import { RenameField, useRenameTitle } from './rename-title'
 import { StripInspector } from './strip-inspector'
+import { usePhoneToolbar } from './use-phone-toolbar'
 import { WelcomeView } from './welcome-view'
 import './editor.css'
 
@@ -23,7 +29,7 @@ const MAX_WIDTH_UM: Record<UnitSystem, number> = { in: umFromInches(120), mm: um
 /** For the first strip of an empty board. It fits the default stock in both grain modes. */
 const NEW_STRIP_UM: Record<UnitSystem, number> = { in: umFromInches(1.25), mm: umFromMillimeters(30) }
 
-const GRAINS: [GrainMode, string][] = [['edge', 'Edge grain'], ['face', 'Face grain']]
+const GRAINS: [GrainMode, string, string][] = [['edge', 'Edge', ' grain'], ['face', 'Face', ' grain']]
 const UNITS: [UnitSystem, string][] = [['in', 'Units set to inches.'], ['mm', 'Units set to millimetres.']]
 
 const isTextEntry = (target: EventTarget | null) =>
@@ -107,11 +113,15 @@ function RecoveryNotice({ onStart }: {
 }
 
 export function BoardEditorPage() {
-  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, deletedElsewhere, updateDesign, undo, redo } = useBoardStore()
+  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, deletedElsewhere, updateDesign, renameDesign, undo, redo } = useBoardStore()
   const { strips, unit, grain } = design
+  const phoneToolbar = usePhoneToolbar()
+  const renameButtonRef = useRef<HTMLButtonElement>(null)
+  const rename = useRenameTitle(design.id, design.name, renameDesign, renameButtonRef)
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [focusToken, setFocusToken] = useState(0)
+  const [stockRequest, setStockRequest] = useState<{ speciesId: SpeciesId; token: number } | null>(null)
   const selected = strips.find((strip) => strip.id === selectedId) ?? strips[0] ?? null
   const focusStrip = () => setFocusToken((token) => token + 1)
 
@@ -205,68 +215,163 @@ export function BoardEditorPage() {
     setStrips(strips.toSpliced(index + 1, 0, copy), `Duplicated strip ${index + 1}.`)
   }
 
-  /** Adds to the end of the board, matching the selected strip. */
+  /** Inserts a copy of the selected strip after it, or maple at position 1 on an empty board. */
   function addStrip() {
-    const added: BoardStrip = selected ? { ...selected, id: createId() } : { id: createId(), speciesId: 'maple', widthUm: NEW_STRIP_UM[unit] }
+    if (!selected) {
+      const added: BoardStrip = { id: createId(), speciesId: 'maple', widthUm: NEW_STRIP_UM[unit] }
+      setSelectedId(added.id)
+      setStrips([added], `Added a ${speciesName(added.speciesId)} strip at position 1.`)
+      focusStrip()
+      return
+    }
+    const index = indexOf(selected.id)
+    const added: BoardStrip = { ...selected, id: createId() }
     setSelectedId(added.id)
-    setStrips([...strips, added], `Added a ${speciesName(added.speciesId)} strip at position ${strips.length + 1}.`)
-    if (!strips.length) focusStrip()
+    setStrips(strips.toSpliced(index + 1, 0, added), `Added a ${speciesName(added.speciesId)} strip at position ${index + 2}.`)
   }
 
-  function mirror() {
-    setSelectedId(selected?.id ?? null)
-    setStrips(strips.toReversed(), 'Mirrored the strip order.')
-  }
+  const totalWidthUm = strips.reduce((sum, strip) => sum + strip.widthUm, 0)
+  const maxWidthUm = MAX_WIDTH_UM[unit]
+  const centerCount = strips.length * 2 - 1
+  const centerWidthUm = totalWidthUm * 2 - (strips.at(-1)?.widthUm ?? 0)
+  const centerLabel = centerCount > MAX_MIRROR_STRIPS
+    ? 'Mirror around center strip (too many strips)'
+    : centerWidthUm > maxWidthUm
+      ? 'Mirror around center strip (board too wide)'
+      : strips.length < 2
+        ? 'Mirror around center strip (needs 2+ strips)'
+        : 'Mirror around center strip'
+  const doubleCount = strips.length * 2
+  const doubleWidthUm = totalWidthUm * 2
+  const doubleLabel = doubleCount > MAX_MIRROR_STRIPS
+    ? 'Mirror & double (too many strips)'
+    : doubleWidthUm > maxWidthUm
+      ? 'Mirror & double (board too wide)'
+      : 'Mirror & double'
+  const symmetric = strips.length >= 2 && isPalindrome(strips)
+  const reverseLabel = strips.length < 2
+    ? 'Reverse order (needs 2+ strips)'
+    : symmetric
+      ? 'Reverse order (already symmetric)'
+      : 'Reverse order'
+
+  const symmetryItems: DropdownMenuItem[] = [
+    {
+      id: 'mirror-center',
+      label: centerLabel,
+      disabled: strips.length < 2 || centerCount > MAX_MIRROR_STRIPS || centerWidthUm > maxWidthUm,
+      onSelect: () => {
+        const next = mirrorAroundCenter(strips, createId)
+        setSelectedId(selected?.id ?? next[0]?.id ?? null)
+        setStrips(next, `Mirrored around the center strip. The board now has ${next.length} strips.`)
+      },
+    },
+    {
+      id: 'mirror-double',
+      label: doubleLabel,
+      disabled: strips.length < 1 || doubleCount > MAX_MIRROR_STRIPS || doubleWidthUm > maxWidthUm,
+      onSelect: () => {
+        const next = mirrorAndDouble(strips, createId)
+        setSelectedId(selected?.id ?? next[0]?.id ?? null)
+        setStrips(next, `Mirrored and doubled the board. The board now has ${next.length} strips.`)
+      },
+    },
+    {
+      id: 'reverse',
+      label: reverseLabel,
+      disabled: strips.length < 2 || symmetric,
+      onSelect: () => {
+        setSelectedId(selected?.id ?? null)
+        setStrips(reverseStrips(strips), 'Reversed the strip order.')
+      },
+    },
+  ]
 
   const size = (um: number) => formatMeasurement(um, unit)
   const { summary } = recipe
+  const partialCost = summary.unpricedSpeciesIds.length > 0
+  const stockErrorSpeciesId = recipe.errors.find((issue) => issue.speciesId)?.speciesId ?? null
+  const safetyWarnings = recipe.warnings.filter((issue) => issue.code === 'short-piece' || issue.code === 'narrow-rip')
+  const hasShortPiece = safetyWarnings.some((issue) => issue.code === 'short-piece')
+  const hasNarrowRip = safetyWarnings.some((issue) => issue.code === 'narrow-rip')
+  const safetySummary = hasShortPiece && hasNarrowRip
+    ? 'Safety: short pieces and narrow rips'
+    : hasShortPiece
+      ? 'Safety: short pieces'
+      : hasNarrowRip
+        ? 'Safety: narrow rips'
+        : null
 
   return (
     <div className="editor">
       {!picking && (
         <div className="editor__toolbar">
           <div className="editor__title">
-            <h1 ref={headingRef} tabIndex={-1}>{blocked ? (isUnavailable(recovery) ? 'Storage is not available' : 'Saved designs could not be loaded') : design.name}</h1>
+            <h1 ref={headingRef} tabIndex={-1} title={blocked ? undefined : design.name} className={!blocked && rename.isEditing ? 'visually-hidden' : undefined}>{blocked ? (isUnavailable(recovery) ? 'Storage is not available' : 'Saved designs could not be loaded') : design.name}</h1>
+            {!blocked && <RenameField rename={rename} />}
+            {!blocked && !phoneToolbar && !rename.isEditing && (
+              <Button ref={renameButtonRef} variant="ghost" size="icon" aria-label="Rename board" title="Rename board" onClick={rename.start}>
+                <PencilSimple aria-hidden="true" />
+              </Button>
+            )}
             {!blocked && <Badge variant={recipe.buildable ? 'success' : 'error'}>{recipe.buildable ? 'Buildable' : 'Not buildable'}</Badge>}
           </div>
           {!blocked && <>
-          <div className="editor__segment" role="group" aria-label="Grain">
-            {GRAINS.map(([value, label]) => (
-              <Button
-                key={value}
-                variant={grain === value ? 'default' : 'outline'}
-                aria-pressed={grain === value}
-                onClick={() => updateDesign({ ...design, grain: value }, `Grain set to ${label.toLowerCase()}.`)}
-              >
-                {label}
-              </Button>
-            ))}
+          <div className="editor__toolbar-row editor__toolbar-row--view">
+            <div className="editor__segment" role="group" aria-label="Grain">
+              {GRAINS.map(([value, short, suffix]) => (
+                <Button
+                  key={value}
+                  variant={grain === value ? 'default' : 'outline'}
+                  aria-pressed={grain === value}
+                  onClick={() => updateDesign({ ...design, grain: value }, `Grain set to ${(short + suffix).toLowerCase()}.`)}
+                >
+                  <span>{short}<span className="editor__grain-suffix">{suffix}</span></span>
+                </Button>
+              ))}
+            </div>
+            <div className="editor__segment editor__segment--unit" role="group" aria-label="Units">
+              {UNITS.map(([value, message]) => (
+                <Button
+                  key={value}
+                  className="mono"
+                  variant={unit === value ? 'default' : 'outline'}
+                  aria-pressed={unit === value}
+                  onClick={() => updateDesign({ ...design, unit: value }, message)}
+                >
+                  {value}
+                </Button>
+              ))}
+            </div>
           </div>
-          <div className="editor__segment editor__segment--unit" role="group" aria-label="Units">
-            {UNITS.map(([value, message]) => (
-              <Button
-                key={value}
-                className="mono"
-                variant={unit === value ? 'default' : 'outline'}
-                aria-pressed={unit === value}
-                onClick={() => updateDesign({ ...design, unit: value }, message)}
-              >
-                {value}
-              </Button>
-            ))}
-          </div>
-          <div className="action-row">
+          <div className="action-row editor__toolbar-row editor__toolbar-row--actions">
             <Button variant="outline" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
               <ArrowCounterClockwise aria-hidden="true" />
             </Button>
             <Button variant="outline" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={redo}>
               <ArrowClockwise aria-hidden="true" />
             </Button>
-            <Button variant="outline" disabled={strips.length < 2} onClick={mirror}>Mirror</Button>
-            <Button onClick={addStrip}><Plus aria-hidden="true" />Add strip</Button>
+            <DropdownMenu
+              label="Symmetry"
+              icon={<FlipVertical aria-hidden="true" />}
+              className="editor__compact editor__symmetry"
+              items={symmetryItems}
+              disabled={strips.length === 0}
+            />
+            <Button className="editor__compact" onClick={addStrip}><Plus aria-hidden="true" /><span className="editor__compact-label">Add strip</span></Button>
+            {phoneToolbar && (
+              <>
+                <Button ref={renameButtonRef} variant="outline" size="icon" aria-label="Rename board" title="Rename board" disabled={rename.isEditing} onClick={rename.start}>
+                  <PencilSimple aria-hidden="true" />
+                </Button>
+                <Button variant="outline" className="editor__compact editor__designs" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" /><span className="editor__compact-label">Designs</span></Button>
+              </>
+            )}
           </div>
           <ButtonLink to="/recipe" variant="outline" className="editor__recipe">View &amp; print recipe</ButtonLink>
-          <Button variant="outline" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" />Designs</Button>
+          {!phoneToolbar && (
+            <Button variant="outline" className="editor__compact editor__designs" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" /><span className="editor__compact-label">Designs</span></Button>
+          )}
           </>}
         </div>
       )}
@@ -285,30 +390,85 @@ export function BoardEditorPage() {
           <div className="editor__bench">
             <RecoveryNotice />
             {saveError && <Alert variant="error" role="alert">{saveError}</Alert>}
-            {recipe.buildable ? (
-              <div className="editor__summary">
-                <BoardMiniature />
-                <div className="editor__figures">
-                  <CheckCircle className="editor__ok" aria-hidden="true" weight="bold" />
-                  <span className="visually-hidden">Buildable</span>
-                  <span className="editor__size mono">
-                    <span>{size(summary.finishedLengthUm)}</span>
-                    <span aria-hidden="true">×</span>
-                    <span>{size(summary.finishedWidthUm)}</span>
-                    <span aria-hidden="true">×</span>
-                    <span>{size(summary.finishedThicknessUm)}</span>
+            <div className="editor__summary">
+              {strips.length > 0 && <BoardMiniature />}
+              <div className="editor__figures">
+                {recipe.buildable ? (
+                  <>
+                    <CheckCircle className="editor__ok" aria-hidden="true" weight="bold" />
+                    <span className="visually-hidden">Buildable</span>
+                  </>
+                ) : (
+                  <>
+                    <Warning className="editor__err" aria-hidden="true" weight="bold" />
+                    <span className="visually-hidden">Has build errors</span>
+                  </>
+                )}
+                <span className="editor__size mono">
+                  <span>{size(summary.finishedLengthUm)}</span>
+                  <span aria-hidden="true">×</span>
+                  <span>{size(summary.finishedWidthUm)}</span>
+                  <span aria-hidden="true">×</span>
+                  <span>{size(summary.finishedThicknessUm)}</span>
+                </span>
+                <span className="mono">{count(summary.stripCount, 'strip')}</span>
+                {summary.boardsRequired !== null && <span className="mono">{count(summary.boardsRequired, 'board')}</span>}
+                {summary.estimatedCostCents !== null && (
+                  <span className="editor__cost mono" title={partialCost ? 'Excludes unpriced species' : undefined}>
+                    <span className="visually-hidden">Estimated cost{partialCost ? ' for priced species only' : ''} </span>
+                    {money(summary.estimatedCostCents)}{partialCost ? '+' : ''}
                   </span>
-                  <span className="mono">{count(summary.stripCount, 'strip')}</span>
-                  <span className="mono">{count(summary.boardsRequired ?? 0, 'board')}</span>
-                </div>
+                )}
               </div>
-            ) : (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="editor__jump"
+                aria-label="Board and stock settings"
+                title="Board and stock settings"
+                onClick={() => {
+                  const target = document.getElementById('board-settings')
+                  if (!target) return
+                  target.scrollIntoView?.({ block: 'start', behavior: 'instant' })
+                  target.focus({ preventScroll: true })
+                }}
+              >
+                <SlidersHorizontal aria-hidden="true" />
+              </Button>
+            </div>
+            {!recipe.buildable && (
               <Alert variant="error">
                 <p className="editor__alert-title"><Warning aria-hidden="true" weight="bold" />Board cannot be built yet</p>
                 <ul>
                   {recipe.errors.map((issue) => <li key={`${issue.code}:${issue.message}`}>{issue.message}</li>)}
                 </ul>
+                {stockErrorSpeciesId && (
+                  <div className="editor__alert-action">
+                    <Button
+                      variant="outline"
+                      onClick={() => setStockRequest((prev) => ({ speciesId: stockErrorSpeciesId, token: (prev?.token ?? 0) + 1 }))}
+                    >
+                      Open Lumber stock
+                    </Button>
+                  </div>
+                )}
               </Alert>
+            )}
+            {safetySummary && (
+              <Disclosure
+                key={design.id}
+                className="editor__safety"
+                summary={
+                  <span className="editor__safety-summary">
+                    <Warning aria-hidden="true" weight="bold" />
+                    {safetySummary}
+                  </span>
+                }
+              >
+                <ul className="editor__safety-list">
+                  {safetyWarnings.map((issue) => <li key={`${issue.code}:${issue.message}`}>{issue.message}</li>)}
+                </ul>
+              </Disclosure>
             )}
             <BoardCanvas
               selectedId={selected?.id ?? null}
@@ -326,6 +486,7 @@ export function BoardEditorPage() {
           <StripInspector
             key={design.id}
             strip={selected}
+            stockRequest={stockRequest}
             onSpecies={(stripId, speciesId) => {
               setSelectedId(stripId)
               setStrips(patchStrip(stripId, { speciesId }), `Strip ${indexOf(stripId) + 1} is now ${speciesName(speciesId)}.`)

@@ -17,6 +17,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Saved data that is damaged or made by a newer version is left untouched, with a backup download and a confirmed reset.
 - An Updates page with the changelog, read from `CHANGELOG.md`, and posts written as local Markdown files, each with its own page. Draft posts are left out of production builds.
 - First open previews the shop recipe from the sample board.
+- Symmetry menu (`Mirror around center strip`, `Mirror & double`, and `Reverse order`) with disabled reasons and 100-strip and board-width limits.
+- Inline board rename (`Rename board` button with Enter or blur to commit and Escape to cancel).
+- Desktop thin-strip display mode with a 10px minimum strip height, hidden width scale, to-scale miniature in the summary bar, and hover details on strips under 12px.
+- Quick species swatch picker with 8 native radio swatches in a 4×2 grid on desktop and tablet, and a color swatch beside the species selector on phones.
+- Size-limit hints for Strip Width and face-grain Finished thickness based on available stock.
+- `Home`/`End` and `Alt+Home`/`Alt+End` keyboard shortcuts for selecting or moving to the first and last strip.
+- Collapsible safety warning notice (`short-piece` and `narrow-rip` warnings) in the designer.
+- `Open Lumber stock` action button directly inside stock-related build error alerts.
+- Per-species board count, board-feet, and estimated cost lines in Lumber stock.
+- `Board and stock settings` jump button in the summary bar at narrow widths (`max-width: 40rem`) to scroll straight to board and stock settings.
 
 ### Changed
 
@@ -24,6 +34,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - The header links home from the app name and stays within two rows on a phone. The obsolete template component showcase and its /components route were removed.
 - On touch screens every strip on the board is tall enough for a finger, next to a small picture of the board to scale. On a phone the selected strip's controls stay at the bottom of the screen; on tablets and phones held sideways they sit beside the board.
 - Buttons, links and fields are about 44px on touch screens, and dragging a strip to the edge of the screen scrolls the board.
+- `Add strip` now inserts a copy of the selected strip immediately after it (or a maple strip at position 1 on an empty board).
+- Live-region announcements report buildability blocking reasons and newly introduced problems without repeating on width steps.
+- The persistent summary bar keeps board dimensions, strip/board counts, miniature, and estimated cost visible even when a board is not yet buildable.
+- On phones, the toolbar reorganizes into two 44px control rows with icon-only actions and `Edge`/`Face` grain labels.
+- Uneven boards on phones collapse the blank width-ruler gutter and move the total width above the length ruler with a `wide` suffix.
+- On narrow touch screens, the strip resize handle sits inside the board's right edge, and touch-interactive controls use transparent tap highlights.
 - The recipe's tables fit a phone without sideways scrolling.
 - Stock layout drawings fill the width of their card and of the printed page, and printed offcut hatching is lighter than the cut lines.
 - Starter boards show a to-scale picture of their strips.

@@ -4,6 +4,7 @@ import { createBlankDesign, EXAMPLE_BOARDS } from '@/domain/cutting-board/exampl
 import { cancelPreview, commitPreview, createHistory, pushSnapshot, redo, replacePresent, undo, type History } from '@/domain/cutting-board/history'
 import { generateBoardRecipe } from '@/domain/cutting-board/recipe'
 import type { CuttingBoardDesignV1, UnitSystem } from '@/domain/cutting-board/types'
+import type { ValidationIssue } from '@/domain/cutting-board/validation'
 import { createId } from '@/domain/shared/id'
 import {
   loadLibrary,
@@ -86,14 +87,35 @@ function recipeFor(design: Design) {
 // eslint-disable-next-line react-refresh/only-export-components
 export const repeatable = (previous: string, message: string) => (message && message === previous ? `${message}\u200B` : message)
 
-/** `after` with a message for the live region, which also says when an edit makes the board buildable or not. */
+/** Identifies a validation problem by code, species, and (for per-strip errors) strip id, never message text. */
+function problemKey(issue: ValidationIssue, grain: Design['grain']): string {
+  const perStrip =
+    (issue.code === 'invalid-dimension' && issue.stripIds?.length === 1) ||
+    (issue.code === 'stock-thickness' && grain === 'edge') ||
+    (issue.code === 'strip-too-wide' && grain === 'face')
+  const strip = perStrip ? (issue.stripIds?.[0] ?? '') : ''
+  return `${issue.code}:${issue.speciesId ?? ''}:${strip}`
+}
+
+/** `after` with a message for the live region, which also reports buildability changes and new problems. */
 function say(before: BoardState, after: BoardState, message: string): BoardState {
   const was = committedDesign(before.history)
   const now = committedDesign(after.history)
   let text = message
   if (was !== now && was.id === now.id) {
-    const { buildable } = recipeFor(now)
-    if (buildable !== recipeFor(was).buildable) text = `${message} ${buildable ? 'Board is buildable again.' : 'Board cannot be built yet.'}`.trim()
+    const previous = recipeFor(was)
+    const current = recipeFor(now)
+    if (!current.buildable && previous.buildable) {
+      const [first, ...rest] = current.errors
+      const more = rest.length === 0 ? '' : ` ${rest.length} more ${rest.length === 1 ? 'problem' : 'problems'}.`
+      text = `${message} Board cannot be built yet. ${first!.message}${more}`.trim()
+    } else if (current.buildable && !previous.buildable) {
+      text = `${message} Board is buildable again.`.trim()
+    } else if (!current.buildable && !previous.buildable) {
+      const previousKeys = new Set(previous.errors.map((issue) => problemKey(issue, was.grain)))
+      const added = current.errors.find((issue) => !previousKeys.has(problemKey(issue, now.grain)))
+      if (added) text = `${message} New problem: ${added.message}`.trim()
+    }
   }
   return { ...after, announcement: repeatable(before.announcement, text) }
 }

@@ -15,9 +15,11 @@ export interface DropdownMenuProps {
   align?: 'start' | 'end'
   disabled?: boolean
   variant?: ComponentProps<typeof Button>['variant']
+  icon?: ReactNode
+  className?: string
 }
 
-export function DropdownMenu({ label, items, align = 'start', disabled = false, variant = 'outline' }: DropdownMenuProps) {
+export function DropdownMenu({ label, items, align = 'start', disabled = false, variant = 'outline', icon, className }: DropdownMenuProps) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -73,7 +75,7 @@ export function DropdownMenu({ label, items, align = 'start', disabled = false, 
 
   return (
     <>
-      <Button ref={triggerRef} id={`${id}-trigger`} variant={variant} disabled={disabled}
+      <Button ref={triggerRef} id={`${id}-trigger`} variant={variant} className={className} disabled={disabled}
         aria-haspopup="menu" aria-expanded={open} aria-controls={id}
         onClick={() => { initialFocus.current = 'first'; setOpen(!open) }}
         onKeyDown={(event) => {
@@ -83,7 +85,9 @@ export function DropdownMenu({ label, items, align = 'start', disabled = false, 
             setOpen(true)
           }
         }}>
-        {label}<CaretDownIcon size={16} aria-hidden="true" />
+        {icon && <span aria-hidden="true" className="dropdown-menu__icon">{icon}</span>}
+        <span className="dropdown-menu__label">{label}</span>
+        <CaretDownIcon size={16} aria-hidden="true" className="dropdown-menu__caret" />
       </Button>
       <div ref={menuRef} id={id} popover="manual" hidden={!open} role="menu" aria-labelledby={`${id}-trigger`}
         className="dropdown-menu" tabIndex={-1}

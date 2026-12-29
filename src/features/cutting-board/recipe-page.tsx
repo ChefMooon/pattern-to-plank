@@ -14,6 +14,7 @@ import { ALLOWANCE_INFO } from '@/domain/shared/allowances'
 import type { LockedLibrary } from '@/domain/shared/storage'
 import { formatMeasurement } from '@/domain/shared/units'
 import { useBoardStore } from './board-store'
+import { money } from './money'
 import { StockLayoutSvg } from './stock-layout-svg'
 import { stripGroups } from './strip-groups'
 import './recipe.css'
@@ -22,7 +23,6 @@ const UNITS: [UnitSystem, string][] = [['in', 'Units set to inches.'], ['mm', 'U
 const ALLOWANCES = ['kerfUm', 'jointingUm', 'flatteningUm', 'endTrimUm'] as const
 const PRICE_NOT_SET = 'Price not set'
 
-const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
 const twoDigits = (number: number) => String(number).padStart(2, '0')
 
 /** Says why the board on the page is not the one saved on this device. */

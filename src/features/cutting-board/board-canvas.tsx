@@ -52,6 +52,9 @@ function Ruler({ axis, totalUm, unit }: { axis: 'length' | 'width'; totalUm: num
 const TOUCH_REM = 2.8125
 /** How many times the least height the strips may average before the narrowest stop shrinking in scale. */
 const MAX_TOUCH_STRETCH = 1.6
+/** Desktop thin-strip floor (0.625rem) and the height below which strips show a hover title. */
+const THIN_STRIP_PX = 10
+const THIN_TITLE_PX = 12
 /** How close to the edge of the screen a reorder drag starts scrolling, and how far it goes each frame. */
 const SCROLL_EDGE_PX = 48
 const SCROLL_STEP_PX = 6
@@ -118,6 +121,27 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
   const boardRef = useRef<HTMLOListElement>(null)
   const dragRef = useRef<Drag | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
+  const [boardWidthPx, setBoardWidthPx] = useState(0)
+
+  const hasStrips = strips.length > 0
+  useLayoutEffect(() => {
+    const board = boardRef.current
+    if (!board) {
+      setBoardWidthPx(0)
+      return
+    }
+    const measure = () => setBoardWidthPx(board.getBoundingClientRect().width)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(board)
+    return () => observer.disconnect()
+  }, [hasStrips])
+
+  // The size cap and thin-strip mode follow the committed board, so the scale holds still during a resize.
+  const scaleDesign = committed.strips.length ? committed : design
+  const narrowestCommittedWidthUm = scaleDesign.strips.length ? Math.min(...scaleDesign.strips.map((strip) => strip.widthUm)) : 0
+  const thin = boardWidthPx > 0 && scaleDesign.strips.length > 0 && (boardWidthPx * narrowestCommittedWidthUm) / scaleDesign.finishedLengthUm < THIN_STRIP_PX
 
   const updateDrag = (next: Drag | null) => {
     dragRef.current = next
@@ -176,9 +200,11 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
       const boardPx = boardRef.current?.getBoundingClientRect().height
       if (!boardPx) return
       // Strips held at the least height are out of scale, so the scale is then read off the others.
-      const umPerPx = touchScale(committed).even
-        ? widthUm / boardPx
-        : Math.max(...strips.map((strip, index) => strip.widthUm / boardRef.current!.children[index]!.getBoundingClientRect().height))
+      const umPerPx = !window.matchMedia?.('(pointer: coarse)').matches && thin
+        ? finishedLengthUm / boardWidthPx
+        : touchScale(committed).even
+          ? widthUm / boardPx
+          : Math.max(...strips.map((strip, index) => strip.widthUm / boardRef.current!.children[index]!.getBoundingClientRect().height))
       updateDrag({ ...base, kind, startY: event.clientY, umPerPx, startWidthUm: null, widthUm: null })
     } else {
       updateDrag({ ...base, kind, startY: event.clientY, dropIndex: null })
@@ -281,6 +307,13 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
         else onSelect(strips[toIndex]!.id)
         onFocusStrip()
       }
+    } else if (event.key === 'Home' || event.key === 'End') {
+      const toIndex = event.key === 'Home' ? 0 : strips.length - 1
+      if (toIndex !== index) {
+        if (event.altKey) onMove(id, toIndex)
+        else onSelect(strips[toIndex]!.id)
+      }
+      onFocusStrip()
     } else if (event.altKey) {
       return
     } else if (['+', '=', ']'].includes(event.key)) {
@@ -304,24 +337,29 @@ export function BoardCanvas({ selectedId, maxWidthUm, invalidStripIds, focusToke
     )
   }
 
-  // The size cap follows the committed board, so the scale holds still during a resize.
   const capRatio = committed.finishedLengthUm / (finishedWidthUm(committed) || widthUm)
-  const touch = touchScale(committed.strips.length ? committed : design)
+  const touch = touchScale(scaleDesign)
+  const isCoarse = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)
 
   return (
-    <div ref={rootRef} className={touch.even ? 'drawing' : 'drawing drawing--uneven'} style={{ '--cap-ratio': capRatio } as CSSProperties}>
+    <div ref={rootRef} className={['drawing', !touch.even && 'drawing--uneven', thin && 'drawing--thin'].filter(Boolean).join(' ')} style={{ '--cap-ratio': capRatio } as CSSProperties}>
       <Ruler axis="length" totalUm={finishedLengthUm} unit={unit} />
       <Ruler axis="width" totalUm={widthUm} unit={unit} />
-      <p id={instructionsId} className="visually-hidden">Use Up and Down arrows to select strips, Alt with arrows to reorder, plus or minus to resize, and Delete to remove.</p>
+      <p id={instructionsId} className="visually-hidden">Use Up and Down arrows to select strips, Alt with arrows to reorder, Home and End to jump to the first or last strip (with Alt to move it there), plus or minus to resize, and Delete to remove.</p>
       <ol ref={boardRef} className="board" aria-label="Board strips" aria-describedby={instructionsId} style={{ '--board-ratio': `${finishedLengthUm} / ${widthUm}` } as CSSProperties} onKeyDown={onKeyDown}>
         {strips.map((strip, index) => {
           const species = SPECIES.find((item) => item.id === strip.speciesId)
           const selected = strip.id === selectedId
           const invalid = invalidStripIds.has(strip.id)
           const dropIndex = drag?.kind === 'reorder' ? drag.dropIndex : null
+          const stripPx = boardWidthPx > 0 ? (boardWidthPx * strip.widthUm) / finishedLengthUm : Infinity
+          const title = !isCoarse && stripPx < THIN_TITLE_PX
+            ? `#${index + 1} ${speciesName(strip.speciesId)} ${formatMeasurement(strip.widthUm, unit)}`
+            : undefined
           return (
             <li
               key={strip.id}
+              title={title}
               className={[
                 'strip',
                 invalid && 'strip--invalid',

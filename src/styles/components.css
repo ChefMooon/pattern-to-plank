@@ -1,4 +1,4 @@
-.button { display: inline-flex; min-height: 2.25rem; flex: none; align-items: center; justify-content: center; gap: var(--space-2); border: 1px solid transparent; border-radius: var(--radius); padding: var(--space-2) var(--space-3); background: var(--primary); color: var(--primary-foreground); font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; text-decoration: none; cursor: pointer; transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease; }
+.button { display: inline-flex; min-height: 2.25rem; flex: none; align-items: center; justify-content: center; gap: var(--space-2); border: 1px solid transparent; border-radius: var(--radius); padding: var(--space-2) var(--space-3); background: var(--primary); color: var(--primary-foreground); font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease; }
 @media (hover: hover) { .button:where(:hover:not(:disabled)) { background: var(--primary-hover); } }
 .button:active { transform: translateY(1px); }
 .button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -49,12 +49,12 @@
 .alert--warning { border-color: var(--warning-border); background: var(--warning-surface); color: var(--warning); }
 .alert--error { border-color: var(--error-border); background: var(--error-surface); color: var(--danger); }
 .disclosure { min-width: 0; overflow-wrap: anywhere; border: 1px solid var(--border-control); border-radius: var(--radius); background: var(--surface); }
-.disclosure summary { min-height: 2.75rem; padding: var(--space-3) var(--space-4); font-weight: 600; cursor: pointer; }
+.disclosure summary { min-height: 2.75rem; padding: var(--space-3) var(--space-4); font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .disclosure summary:focus-visible { outline-offset: -3px; }
 .disclosure__content { border-top: 1px solid var(--border); padding: var(--space-4); }
 @media (max-width: 640px) { .card { padding: var(--space-4); } }
 .dropdown-menu { position: fixed; inset: auto; width: 16rem; margin: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-1); background: var(--surface); color: var(--foreground); }
-.dropdown-menu__item { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 2.75rem; border: 0; border-radius: calc(var(--radius) - 0.125rem); padding: var(--space-2) var(--space-3); background: transparent; color: inherit; font: inherit; text-align: start; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; }
+.dropdown-menu__item { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 2.75rem; border: 0; border-radius: calc(var(--radius) - 0.125rem); padding: var(--space-2) var(--space-3); background: transparent; color: inherit; font: inherit; text-align: start; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dropdown-menu__item > span:last-child { min-width: 0; }
 .dropdown-menu__item:hover:not([aria-disabled="true"]), .dropdown-menu__item:focus { background: var(--surface-hover); }
 .dropdown-menu__item:focus-visible { outline-offset: -3px; }

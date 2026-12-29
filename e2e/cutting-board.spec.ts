@@ -475,3 +475,34 @@ test('at 320px the drawing scrolls inside its region while the page does not, an
   await expect(page.getByRole('heading', { level: 1, name: PREP })).toBeVisible()
   expect(await saved(page)).toBeNull()
 })
+
+test('a 1/8" strip on Serving at 1440x900 uses thin mode with miniature, stays clickable and draggable, while Prep stays normal', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await startExample(page, PREP)
+  await expect(page.locator('.drawing')).not.toHaveClass(/\bdrawing--thin\b/)
+  await expect(page.locator('.board-miniature')).toBeHidden()
+
+  await page.evaluate(() => localStorage.clear())
+  await startExample(page, SERVING)
+  await stripButton(page, 1).click()
+  await widthField(page).fill('1/8')
+  await widthField(page).press('Enter')
+
+  await expect(page.locator('.drawing')).toHaveClass(/\bdrawing--thin\b/)
+  await expect(page.locator('.board-miniature')).toBeVisible()
+  await expect(page.locator('.ruler--width .ruler__scale')).toBeHidden()
+  await expect(strips(page).nth(1)).toHaveAttribute('title', '#2 Black Walnut 1/8"')
+  const thinBox = (await strips(page).nth(1).boundingBox())!
+  expect(thinBox.height).toBeGreaterThanOrEqual(10)
+
+  await stripButton(page, 1).click()
+  await expect(stripButton(page, 1)).toHaveAttribute('aria-pressed', 'true')
+
+  const from = await centre(strips(page).nth(1).locator('.strip__grip'))
+  const target = await centre(strips(page).nth(3))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, target.y + 4, { steps: 12 })
+  await page.mouse.up()
+  await expect(stripNames(page).nth(3)).toHaveText('Black Walnut')
+})

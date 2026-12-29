@@ -148,3 +148,13 @@ it('keeps separate instances isolated and removes listeners when unmounted open'
   fireEvent.pointerDown(document.body)
   fireEvent.scroll(document)
 })
+
+it('renders optional icon, label span, caret class, and custom className without changing the accessible name', () => {
+  render(<DropdownMenu label="Symmetry" icon={<svg data-testid="trigger-icon" />} className="custom-trigger" items={items} />)
+  const trigger = screen.getByRole('button', { name: 'Symmetry' })
+  expect(trigger).toHaveClass('custom-trigger')
+  expect(trigger.querySelector('.dropdown-menu__icon')).toContainElement(screen.getByTestId('trigger-icon'))
+  expect(trigger.querySelector('.dropdown-menu__icon')).toHaveAttribute('aria-hidden', 'true')
+  expect(trigger.querySelector('.dropdown-menu__label')).toHaveTextContent('Symmetry')
+  expect(trigger.querySelector('.dropdown-menu__caret')).toHaveAttribute('aria-hidden', 'true')
+})
