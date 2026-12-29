@@ -8,6 +8,7 @@ import type { CuttingBoardDesignV1, GrainMode, UnitSystem } from '@/domain/cutti
 import { SPECIES } from '@/domain/shared/species'
 import { formatMeasurement } from '@/domain/shared/units'
 import { useBoardStore } from './board-store'
+import { BoardThumbnail } from './board-thumbnail'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const GRAIN_LABEL: Record<GrainMode, string> = { edge: 'Edge grain', face: 'Face grain' }
@@ -44,13 +45,7 @@ export function StarterPicker({ unit, exampleUnit, onStart, actions }: {
                   onStart?.()
                 }}
               >
-                <span className="starter__mat" aria-hidden="true">
-                  <span className="starter__preview" style={{ aspectRatio: `${design.finishedLengthUm} / ${finishedWidthUm(design)}` }}>
-                    {design.strips.map((strip) => (
-                      <span key={strip.id} style={{ flexGrow: strip.widthUm, background: SPECIES.find((item) => item.id === strip.speciesId)?.color }} />
-                    ))}
-                  </span>
-                </span>
+                <BoardThumbnail design={design} />
                 <span className="starter__body">
                   <span className="starter__name">{shown.name}</span>
                   <span className="starter__species">

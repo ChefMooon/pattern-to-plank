@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { BoardEditorPage } from '@/features/cutting-board/board-editor-page'
+import { HomePage } from '@/features/cutting-board/home-page'
 
 export const Route = createFileRoute('/')({
   head: () => ({
     meta: [
-      { title: 'Designer | Pattern to Plank' },
-      { name: 'description', content: 'Design a cutting board from strips of wood. Private and account-free; your design stays on your device.' },
+      { title: 'Home | Pattern to Plank' },
+      { name: 'description', content: 'Open or start a cutting board design. Saved in this browser, no account.' },
     ],
   }),
-  component: BoardEditorPage,
+  component: HomePage,
 })

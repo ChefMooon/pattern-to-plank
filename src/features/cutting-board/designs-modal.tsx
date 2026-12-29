@@ -28,7 +28,8 @@ export function downloadText(filename: string, text: string) {
 
 const fileName = (name: string) => `${name.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') || 'board'}.p2p.json`
 
-function updatedText(updatedAt: string) {
+// eslint-disable-next-line react-refresh/only-export-components
+export function updatedText(updatedAt: string) {
   const date = new Date(updatedAt)
   return Number.isNaN(date.getTime()) ? 'unknown' : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
@@ -182,7 +183,7 @@ function DesignRow({ design, isOpen, onOpen, onStatus, onDeleted }: {
 }
 
 /** Mounted only while open, so inline steps and messages start fresh each time. */
-export function DesignsModal({ onClose }: { onClose: () => void }) {
+export function DesignsModal({ onClose, onOpenDesign }: { onClose: () => void; onOpenDesign?: () => void }) {
   const { design: current, savedDesigns, recovery, saveError, deletedElsewhere, switchDesign, importDesign, startUnit } = useBoardStore()
   const [status, setStatus] = useState({ message: '', saves: false })
   const showStatus = (message: string, saves = true) => setStatus((last) => ({ message: repeatable(last.message, message), saves }))
@@ -190,6 +191,10 @@ export function DesignsModal({ onClose }: { onClose: () => void }) {
   const [importError, setImportError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const importRef = useRef<HTMLButtonElement>(null)
+  const openStarted = () => {
+    onClose()
+    onOpenDesign?.()
+  }
 
   async function importFile(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget
@@ -229,6 +234,7 @@ export function DesignsModal({ onClose }: { onClose: () => void }) {
                   onOpen={() => {
                     switchDesign(design.id)
                     onClose()
+                    onOpenDesign?.()
                   }}
                   onStatus={showStatus}
                   onDeleted={() => importRef.current?.focus()}
@@ -267,8 +273,8 @@ export function DesignsModal({ onClose }: { onClose: () => void }) {
           </div>
           {picking && (
             savedDesigns.length === 0 && !deletedElsewhere
-              ? <StarterPicker unit={startUnit} exampleUnit={startUnit} onStart={onClose} />
-              : <StarterPicker unit={current.unit} onStart={onClose} />
+              ? <StarterPicker unit={startUnit} exampleUnit={startUnit} onStart={openStarted} />
+              : <StarterPicker unit={current.unit} onStart={openStarted} />
           )}
         </section>
       </div>

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as RecipeRouteImport } from './routes/recipe'
+import { Route as DesignRouteImport } from './routes/design'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as UpdatesIndexRouteImport } from './routes/updates.index'
@@ -18,6 +19,11 @@ import { Route as UpdatesSlugRouteImport } from './routes/updates.$slug'
 const RecipeRoute = RecipeRouteImport.update({
   id: '/recipe',
   path: '/recipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DesignRoute = DesignRouteImport.update({
+  id: '/design',
+  path: '/design',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -44,6 +50,7 @@ const UpdatesSlugRoute = UpdatesSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/design': typeof DesignRoute
   '/recipe': typeof RecipeRoute
   '/updates/$slug': typeof UpdatesSlugRoute
   '/updates/': typeof UpdatesIndexRoute
@@ -51,6 +58,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/design': typeof DesignRoute
   '/recipe': typeof RecipeRoute
   '/updates/$slug': typeof UpdatesSlugRoute
   '/updates': typeof UpdatesIndexRoute
@@ -59,21 +67,36 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/design': typeof DesignRoute
   '/recipe': typeof RecipeRoute
   '/updates/$slug': typeof UpdatesSlugRoute
   '/updates/': typeof UpdatesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/recipe' | '/updates/$slug' | '/updates/'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/design'
+    | '/recipe'
+    | '/updates/$slug'
+    | '/updates/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/recipe' | '/updates/$slug' | '/updates'
-  id: '__root__' | '/' | '/about' | '/recipe' | '/updates/$slug' | '/updates/'
+  to: '/' | '/about' | '/design' | '/recipe' | '/updates/$slug' | '/updates'
+  id:
+    | '__root__'
+    | '/'
+    | '/about'
+    | '/design'
+    | '/recipe'
+    | '/updates/$slug'
+    | '/updates/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  DesignRoute: typeof DesignRoute
   RecipeRoute: typeof RecipeRoute
   UpdatesSlugRoute: typeof UpdatesSlugRoute
   UpdatesIndexRoute: typeof UpdatesIndexRoute
@@ -86,6 +109,13 @@ declare module '@tanstack/react-router' {
       path: '/recipe'
       fullPath: '/recipe'
       preLoaderRoute: typeof RecipeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/design': {
+      id: '/design'
+      path: '/design'
+      fullPath: '/design'
+      preLoaderRoute: typeof DesignRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -122,6 +152,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  DesignRoute: DesignRoute,
   RecipeRoute: RecipeRoute,
   UpdatesSlugRoute: UpdatesSlugRoute,
   UpdatesIndexRoute: UpdatesIndexRoute,

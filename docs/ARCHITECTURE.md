@@ -15,9 +15,10 @@ There is no application server or server-side rendering runtime. Browser routing
 is composed in `src/routes/`, with `src/main.tsx` creating the router and
 installing shared providers and route-level error and not-found components.
 
-There are five routes: `/` (the board designer), `/recipe` (the build recipe and
-its print layout), `/updates` (the changelog and post list), `/updates/$slug` (one
-post) and `/about`. The header navigation links the four top-level pages.
+There are six routes: `/` (the home page),
+`/design` (the board designer), `/recipe` (the build recipe and its print
+layout), `/updates` (the changelog and post list), `/updates/$slug` (one post)
+and `/about`. The header navigation links the five top-level pages.
 
 The code for boards is split in two. `src/domain/` is plain TypeScript with no
 React: `src/domain/shared/` holds units, species, allowances, ids and versioned
@@ -26,8 +27,8 @@ editing helpers (`editing.ts` for symmetry, reverse, palindrome, `MAX_MIRROR_STR
 `maxStripWidth`, and `maxFaceThickness`), the stock layout adapter, recipe generation,
 example boards and undo history.
 `src/features/cutting-board/` holds the board UI. One store there, provided by the
-root route, keeps the open design, its history and the saved designs for both `/`
-and `/recipe`.
+root route, keeps the open design, its history and the saved designs for `/`,
+`/design` and `/recipe`.
 
 The TanStack Router Vite plugin generates `src/routeTree.gen.ts` from route
 modules. Vite applies the React plugin and an `@` alias to `src/`.
@@ -42,7 +43,7 @@ modules. Vite applies the React plugin and an `@` alias to `src/`.
 | `src/routeTree.gen.ts` | Generated TanStack route registration | Manual edits |
 | `src/components/` | Shared site header, footer, navigation items, theme behavior, reusable controls, and state panels | Product-specific route composition |
 | `src/components/ui/` | Native, accessible primitives and interaction behavior | Route-owned data rules |
-| `src/features/cutting-board/` | Designer, welcome view, Recipe page, Saved Designs dialog, starter picker, inline title rename (`rename-title.tsx`), species swatch picker (`species-picker.tsx`), phone toolbar hook (`use-phone-toolbar.ts`), currency formatter (`money.ts`), lazy 3D board viewport (`board-3d-viewport.tsx` and `three/` scene controller, camera presets, geometry builders, procedural wood materials), stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
+| `src/features/cutting-board/` | Home page (`home-page.tsx`, `home.css`), Designer, Recipe page, Saved Designs dialog, starter picker, board thumbnail (`board-thumbnail.tsx`), recovery notice (`recovery-notice.tsx`), inline title rename (`rename-title.tsx`), species swatch picker (`species-picker.tsx`), phone toolbar hook (`use-phone-toolbar.ts`), currency formatter (`money.ts`), lazy 3D board viewport (`board-3d-viewport.tsx` and `three/` scene controller, camera presets, geometry builders, procedural wood materials), stock layout drawing, board store and feature CSS | Sizing, validation or storage rules |
 | `src/domain/shared/` | Units and exact fit arithmetic, species catalog, allowances, ids and versioned storage | React or cutting-board UI |
 | `src/domain/cutting-board/` | Board types, geometry, 3D layout model (`board-3d-model.ts`), validation, editing helpers (`editing.ts`), `cutlist-core` adapter, recipe, example boards and undo history | React or browser storage access |
 | `content/posts/` | One Markdown file per post | Code, or formats outside the supported Markdown subset |
@@ -79,9 +80,11 @@ from the typed route links in `src/components/nav-items.ts`, and the theme toggl
 TanStack Router maps file routes to generated route definitions. Internal
 navigation uses TanStack `Link`; route modules supply head metadata. A new page
 opens at its top, going back restores the scroll position, and focus moves to the
-main landmark when the link that was followed is gone. A swap between the
-welcome view and the Designer also opens at the top (without adding a history
-entry) and moves focus to the heading when focus fell back to the document body. The
+main landmark when the link that was followed is gone. A change between the
+blocked recovery view and the board on `/design` also opens at the top (without
+adding a history entry) and moves focus to the heading when focus fell back to
+the document body; resetting recovery on `/` does the same. On an empty device,
+`/design` redirects to `/` unless the Designs dialog is open. The
 root route composes the shared shell and supplies metadata defaults.
 `SiteHeader` and `src/components/nav-items.ts` own shared navigation.
 
@@ -124,9 +127,11 @@ that the library could be loaded again. Open tabs follow each other through the
 cleared, once any drag has ended, and one deleted elsewhere stays open and is
 saved again by its next change. A failed save, such as full storage, is reported on screen. Undo history
 keeps up to 50 steps for the open design, is not saved, and starts again when
-another design is opened. The start unit chosen on the welcome view before any
-design is saved defaults to inches, is held in memory only, and drives the
-unsaved sample preview and Recipe page.
+another design is opened. The start unit and temporary session flag live in
+the board store: the start unit initializes from the active saved design's unit
+(otherwise inches), is held in memory only, and drives the unsaved sample
+preview and Recipe page; the temporary session flag stays in memory so
+continuing without overwriting unreadable saved data persists across routes.
 
 Data that is damaged, from a newer schema version, or unreadable because storage
 is blocked is never written over. The designer then offers a temporary in-memory

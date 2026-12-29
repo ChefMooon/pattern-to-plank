@@ -31,8 +31,8 @@ consistent with `VISION.md`.
   behavior or boundaries change.
 
 ## Validation
-- `npm run capture:readme-screenshots` writes a light and dark pair of home page
-  screenshots to `docs/images/`. The README does not show them yet.
+- `npm run capture:readme-screenshots` writes a light and dark pair of Designer
+  screenshots (reached from the home page) to `docs/images/`. The README does not show them yet.
 - Use the commands and prerequisites in the README Development section:
   [README.md](README.md).
 - Run focused tests for changed behavior, then the relevant full checks before

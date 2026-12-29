@@ -1,0 +1,25 @@
+/* The home page at `/`. Colors and spacing come from tokens.css. */
+.home { display: grid; width: 100%; max-width: 52rem; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin-inline: auto; padding: 0; }
+.home__header, .home__section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.home__header h1 { font-size: clamp(1.75rem, 4vw, 2.25rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+.home__section h2 { font-size: 1.25rem; line-height: 1.3; }
+.home__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.home__row h2 { flex: 1 1 8rem; min-width: 0; }
+.home__units { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+.home__continue { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: var(--space-3); }
+.home__continue-body { display: grid; min-width: 0; gap: var(--space-1); }
+.home__continue-body h3 { font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.home__continue-size { color: var(--muted-foreground); font-size: 0.875rem; }
+.home__continue-action { flex: none; }
+
+.home__recent-heading { font-size: 1rem; margin-top: var(--space-2); }
+.home__recent .starter__option { grid-template-columns: 5rem minmax(0, 1fr) auto; }
+.home__recent .starter__name { overflow-wrap: anywhere; }
+.home__all-designs { justify-self: start; }
+
+@media (max-width: 30rem) {
+  .home { gap: var(--space-3); }
+  .home__continue { grid-template-columns: 5rem minmax(0, 1fr); align-items: start; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); }
+  .home__continue-action { grid-column: 1 / -1; width: 100%; }
+}

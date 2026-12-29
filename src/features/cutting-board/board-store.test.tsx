@@ -249,4 +249,33 @@ describe('start unit and starter creation', () => {
     expect(tab.result.current.design.unit).toBe('in')
     expect(library().designs[1]!.unit).toBe('in')
   })
+
+  it('initialises startUnit from the active saved design', () => {
+    const inch = prep()
+    const metric = EXAMPLE_BOARDS[2].create()
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 1, activeDesignId: metric.id, designs: [inch, metric] }))
+
+    expect(openTab().result.current.startUnit).toBe('mm')
+  })
+
+  it('initialises startUnit to in on empty or unreadable storage', () => {
+    expect(openTab().result.current.startUnit).toBe('in')
+
+    localStorage.setItem(STORAGE_KEY, '{not json')
+    expect(openTab().result.current.startUnit).toBe('in')
+  })
+
+  it('startTemporary sets the flag and writes nothing to storage', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    localStorage.setItem(STORAGE_KEY, '{not json')
+    setItem.mockClear()
+
+    const tab = openTab()
+    expect(tab.result.current.temporary).toBe(false)
+
+    act(() => tab.result.current.startTemporary())
+    expect(tab.result.current.temporary).toBe(true)
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('{not json')
+    expect(setItem).not.toHaveBeenCalled()
+  })
 })

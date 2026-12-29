@@ -39,7 +39,7 @@ function RecoveryWarning({ recovery }: { recovery: LockedLibrary }) {
           : `${recovery.status === 'newer-version'
             ? 'Saved designs on this device were made by a newer version of Pattern to Plank. Update the app to open them.'
             : recovery.reason} The data on this device is preserved untouched.`}
-        {' '}<Link to="/">Go to the Designer</Link>
+        {' '}<Link to="/design">Go to the Designer</Link>
       </p>
     </Alert>
   )
@@ -231,7 +231,7 @@ export function RecipePage() {
   return (
     <div className="recipe">
       <div className="recipe-toolbar">
-        <ButtonLink to="/" variant="outline">Back to Designer</ButtonLink>
+        <ButtonLink to="/design" variant="outline">Back to Designer</ButtonLink>
         <div className="recipe-toolbar__units" role="group" aria-label="Units">
           {UNITS.map(([value, message]) => (
             <Button key={value} className="mono" variant={unit === value ? 'default' : 'outline'} aria-pressed={unit === value} onClick={() => setUnit(value, message)}>
@@ -268,7 +268,7 @@ export function RecipePage() {
             <ul>{recipe.errors.map((issue) => <li key={`${issue.code}:${issue.message}`}>{issue.message}</li>)}</ul>
           </Alert>
           <div className="recipe__return">
-            <ButtonLink to="/" variant="outline">Return to Designer</ButtonLink>
+            <ButtonLink to="/design" variant="outline">Return to Designer</ButtonLink>
           </div>
         </>
       )}

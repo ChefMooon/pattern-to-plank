@@ -1,29 +1,30 @@
-import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router'
+import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RouteError, RouteNotFound } from '@/components/route-states'
+import { ThemeProvider } from '@/components/theme-provider'
 import { createBlankDesign, EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
-import { finishedWidthUm } from '@/domain/cutting-board/geometry'
 import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
-import { SPECIES } from '@/domain/shared/species'
 import { parseDesignImport, serializeDesignExport, STORAGE_KEY, type DesignLibrary } from '@/domain/shared/storage'
-import { BoardEditorPage } from './board-editor-page'
+import { routeTree } from '@/routeTree.gen'
 import { BoardStoreProvider, useBoardStore } from './board-store'
+import { DesignsModal } from './designs-modal'
 
-// The page links to the recipe, so it needs a router around it.
-const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
-const wrapper = ({ children }: { children: ReactNode }) => <RouterContextProvider router={router}>{children}</RouterContextProvider>
-
-function open() {
+function open(path = '/design') {
   const user = userEvent.setup({ applyAccept: false })
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [path] }),
+    defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: RouteNotFound,
+  })
   const view = render(
-    <BoardStoreProvider>
-      <BoardEditorPage />
-    </BoardStoreProvider>,
-    { wrapper },
+    <ThemeProvider>
+      <RouterProvider router={router} />
+    </ThemeProvider>,
   )
-  return { user, ...view }
+  return { user, router, ...view }
 }
 
 const stored = () => localStorage.getItem(STORAGE_KEY)
@@ -73,80 +74,19 @@ File.prototype.text ??= function (this: File) {
 }
 
 async function openDesigns() {
-  const view = open()
-  await view.user.click(button('Designs'))
+  const view = open('/design')
+  await view.user.click(await screen.findByRole('button', { name: 'Designs' }))
   return view
 }
 
-beforeEach(() => localStorage.clear())
-afterEach(() => vi.restoreAllMocks())
-
-describe('first open', () => {
-  it('offers the examples and a blank board without saving anything', () => {
-    open()
-    expect(heading()).toBe('Design a cutting board and print the shop plan')
-    for (const example of EXAMPLE_BOARDS) expect(button(new RegExp(example.name))).toBeInTheDocument()
-    expect(button(/Walnut & Maple Prep Board/)).toHaveTextContent('Black Walnut')
-    expect(button(/Walnut & Maple Prep Board/)).toHaveTextContent('Edge grain')
-    expect(button(/Walnut & Maple Prep Board/)).toHaveTextContent('9 strips')
-    expect(button(/Walnut & Maple Prep Board/).textContent).toContain('18" × 12\u00A01/2" × 1\u00A01/2"')
-    expect(button('Start blank board')).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Board strips' })).not.toBeInTheDocument()
-    expect(stored()).toBeNull()
-  })
-
-  it('shows each starter preview with strips in board order and proportion', () => {
-    open()
-    for (const example of EXAMPLE_BOARDS) {
-      const design = example.create()
-      const card = button(new RegExp(example.name))
-      const mat = card.querySelector('.starter__mat')
-      expect(mat).toHaveAttribute('aria-hidden', 'true')
-      const preview = mat!.querySelector<HTMLElement>('.starter__preview')
-      expect(preview).not.toBeNull()
-      expect(preview!.style.aspectRatio).toBe(`${design.finishedLengthUm} / ${finishedWidthUm(design)}`)
-
-      const strips = [...preview!.querySelectorAll<HTMLElement>(':scope > span')]
-      expect(strips).toHaveLength(design.strips.length)
-      design.strips.forEach((strip, index) => {
-        expect(strips[index]!.style.flexGrow).toBe(String(strip.widthUm))
-        const expectedColor = SPECIES.find((item) => item.id === strip.speciesId)?.color
-        // jsdom serializes inline hex colors as rgb(...).
-        const probe = document.createElement('span')
-        probe.style.background = expectedColor ?? ''
-        expect(strips[index]!.style.background).toBe(probe.style.background)
-      })
-    }
-  })
-
-  it('creates only the chosen example, opens it and keeps it across a reload', async () => {
-    const { user, unmount } = open()
-    await user.click(button(/Classic Striped Serving Board/))
-
-    expect(heading()).toBe('Classic Striped Serving Board')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
-    expect(names()).toEqual(['Classic Striped Serving Board'])
-
-    unmount()
-    open()
-    expect(heading()).toBe('Classic Striped Serving Board')
-  })
-
-  it('creates a blank board', async () => {
-    const { user } = open()
-    await user.click(button('Start blank board'))
-
-    expect(heading()).toBe('Untitled board')
-    expect(names()).toEqual(['Untitled board'])
-  })
-
-  it('can import a file before any board is made', async () => {
-    const { user } = open()
-    await user.upload(screen.getByLabelText<HTMLInputElement>('Design file to import'), file(serializeDesignExport(serving())))
-
-    await waitFor(() => expect(heading()).toBe('Classic Striped Serving Board'))
-    expect(names()).toEqual(['Classic Striped Serving Board'])
-  })
+beforeEach(() => {
+  localStorage.clear()
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('saved designs', () => {
@@ -175,7 +115,7 @@ describe('saved designs', () => {
 
     unmount()
     open()
-    expect(heading()).toBe('Walnut & Maple Butcher Block')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Walnut & Maple Butcher Block')
   })
 
   it("the dialog's blank board follows the open design's unit", async () => {
@@ -196,24 +136,18 @@ describe('saved designs', () => {
   }
 
   it('ignores startUnit in the dialog once a design is saved', async () => {
+    seed(prep())
     const user = userEvent.setup({ applyAccept: false })
     render(
       <BoardStoreProvider>
         <StartUnitTrigger />
-        <BoardEditorPage />
+        <DesignsModal onClose={() => {}} />
       </BoardStoreProvider>,
-      { wrapper },
     )
 
     await user.click(button('Pick mm'))
-    expect(button(/Walnut & Maple Prep Board/).textContent).toContain('mm')
-
-    // Import an inch design so savedDesigns is non-empty and the Designs button is shown.
-    await user.upload(screen.getByLabelText<HTMLInputElement>('Design file to import'), file(serializeDesignExport(prep())))
-    await waitFor(() => expect(library().designs).toHaveLength(1))
 
     // With a saved inch design open, examples stay native and the blank board uses 'in'.
-    await user.click(button('Designs'))
     await user.click(button('New from example / blank'))
     expect(within(dialog()).getByRole('button', { name: /Walnut & Maple Prep Board/ }).textContent).toContain('18"')
     await user.click(within(dialog()).getByRole('button', { name: 'Start blank board' }))
@@ -226,13 +160,11 @@ describe('saved designs', () => {
     render(
       <BoardStoreProvider>
         <StartUnitTrigger />
-        <BoardEditorPage />
+        <DesignsModal onClose={() => {}} />
       </BoardStoreProvider>,
-      { wrapper },
     )
 
     await user.click(button('Pick mm'))
-    await user.click(button('Designs'))
     await user.click(rowButton('Walnut & Maple Prep Board', 'Delete'))
     await user.click(button('Confirm'))
     await user.click(button('New from example / blank'))
@@ -334,16 +266,20 @@ describe('saved designs', () => {
 
   it('returns to the picker after the last design is deleted, keeping the dialog', async () => {
     seed(prep())
-    const { user } = await openDesigns()
+    const { user, router } = await openDesigns()
+    const mountedDialog = dialog()
     await user.click(rowButton('Walnut & Maple Prep Board', 'Delete'))
     await user.click(button('Confirm'))
 
+    expect(dialog()).toBe(mountedDialog)
     expect(dialog()).toHaveTextContent('No saved designs yet.')
-    expect(heading()).toBe('Design a cutting board and print the shop plan')
     expect(names()).toEqual([])
+    expect(within(dialog()).getByRole('status')).toHaveTextContent('Deleted')
+    expect(button('Import design (.p2p.json)')).toHaveFocus()
 
     await user.click(button('Close dialog'))
-    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Design a cutting board and print the shop plan' })).toBeInTheDocument()
   })
 
   it('exports a design file that imports again', async () => {
@@ -425,12 +361,12 @@ describe('saved data that cannot be read', () => {
     const downloads = mockDownloads()
     const { user } = open()
 
-    expect(heading()).toBe('Saved designs could not be loaded')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Saved designs could not be loaded')
     expect(screen.getByText(new RegExp(message))).toHaveTextContent('preserved untouched')
     await user.click(button('Download backup'))
     expect(await readBlob(downloads[0]!.blob)).toBe(raw)
 
-    await user.click(button('Start temporary session'))
+    await user.click(await screen.findByRole('button', { name: 'Start temporary session' }))
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
     expect(screen.getByText('Temporary session: changes are not saved')).toBeInTheDocument()
 
@@ -449,9 +385,9 @@ describe('saved data that cannot be read', () => {
 
   it('resets only after confirmation', async () => {
     localStorage.setItem(STORAGE_KEY, '{not json')
-    const { user } = open()
+    const { user, router } = open()
 
-    await user.click(button('Reset saved data'))
+    await user.click(await screen.findByRole('button', { name: 'Reset saved data' }))
     expect(stored()).toBe('{not json')
     await user.click(button('Cancel'))
     expect(stored()).toBe('{not json')
@@ -460,15 +396,15 @@ describe('saved data that cannot be read', () => {
     await user.click(button('Reset saved data'))
     await user.click(button('Confirm'))
     expect(library().designs).toEqual([])
-    expect(heading()).toBe('Design a cutting board and print the shop plan')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Design a cutting board and print the shop plan' })).toBeInTheDocument()
   })
 
   it('keeps focus on the page when the data is reset during a temporary session', async () => {
     localStorage.setItem(STORAGE_KEY, '{not json')
     const { user } = open()
 
-    await user.click(button('Start temporary session'))
+    await user.click(await screen.findByRole('button', { name: 'Start temporary session' }))
     await user.click(button('Add strip'))
     await user.click(button('Reset saved data'))
     await user.click(button('Confirm'))
@@ -492,7 +428,7 @@ describe('a save that fails', () => {
   async function openFull() {
     seed(prep(), serving())
     const view = open()
-    await view.user.click(button('Designs'))
+    await view.user.click(await screen.findByRole('button', { name: 'Designs' }))
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('full', 'QuotaExceededError')
     })
@@ -539,7 +475,7 @@ describe('Escape during an inline step', () => {
   it.each(['Rename', 'Delete'])('cancels the %s step first and closes the dialog second', async (action) => {
     seed(prep())
     const { user } = open()
-    await user.click(button('Designs'))
+    await user.click(await screen.findByRole('button', { name: 'Designs' }))
     await user.click(rowButton('Walnut & Maple Prep Board', action))
 
     act(pressEscape)
@@ -558,14 +494,68 @@ describe('storage that is not available', () => {
     })
     const { user } = open()
 
-    expect(heading()).toBe('Storage is not available')
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Storage is not available')
     expect(screen.getByText(/cannot be loaded or saved/)).toBeInTheDocument()
     expect(screen.queryByText(/preserved untouched/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download backup' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reset saved data' })).not.toBeInTheDocument()
 
-    await user.click(button('Start temporary session'))
+    await user.click(await screen.findByRole('button', { name: 'Start temporary session' }))
     expect(screen.getByText('Temporary session: changes are not saved')).toBeInTheDocument()
     expect(screen.queryByText(/preserved untouched/)).not.toBeInTheDocument()
+  })
+})
+
+describe('DesignsModal onOpenDesign', () => {
+  function renderModal(onOpenDesign = vi.fn(), onClose = vi.fn()) {
+    const user = userEvent.setup({ applyAccept: false })
+    render(
+      <BoardStoreProvider>
+        <DesignsModal onClose={onClose} onOpenDesign={onOpenDesign} />
+      </BoardStoreProvider>,
+    )
+    return { user, onOpenDesign, onClose }
+  }
+
+  it('fires on Open, including for the current design', async () => {
+    seed(prep(), serving())
+    const { user, onOpenDesign, onClose } = renderModal()
+
+    await user.click(rowButton('Walnut & Maple Prep Board', 'Open'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onOpenDesign).toHaveBeenCalledTimes(1)
+  })
+
+  it('fires when starting from an example board', async () => {
+    const { user, onOpenDesign, onClose } = renderModal()
+
+    await user.click(button('New from example / blank'))
+    await user.click(within(dialog()).getByRole('button', { name: /Classic Striped Serving Board/ }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onOpenDesign).toHaveBeenCalledTimes(1)
+  })
+
+  it('fires when starting from a blank board', async () => {
+    const { user, onOpenDesign, onClose } = renderModal()
+
+    await user.click(button('New from example / blank'))
+    await user.click(within(dialog()).getByRole('button', { name: 'Start blank board' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onOpenDesign).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not fire on import, duplicate, delete or close', async () => {
+    seed(prep())
+    const { user, onOpenDesign, onClose } = renderModal()
+
+    await user.upload(fileInput(), file(serializeDesignExport(serving())))
+    await within(dialog()).findByRole('listitem', { name: 'Classic Striped Serving Board' })
+    await user.click(rowButton('Walnut & Maple Prep Board', 'Duplicate'))
+    await user.click(rowButton('Classic Striped Serving Board', 'Delete'))
+    await user.click(within(dialog()).getByRole('button', { name: 'Confirm' }))
+    await user.click(button('Close dialog'))
+
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onOpenDesign).not.toHaveBeenCalled()
   })
 })

@@ -17,9 +17,9 @@ export const Route = createRootRoute({
 
 // eslint-disable-next-line react-refresh/only-export-components
 function RootLayout() {
-  // The designer uses the full width; other pages keep the centered column.
+  // Only the designer workspace uses the full width; other pages keep the centered column.
   const pathname = useRouterState({ select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname })
-  const isWorkspace = useRouterState({ select: (state) => state.location.pathname === '/' })
+  const isWorkspace = useRouterState({ select: (state) => state.location.pathname === '/design' })
 
   // A link inside a page goes away with it. Focus then moves to the new page instead of being lost.
   const mainRef = useRef<HTMLElement>(null)

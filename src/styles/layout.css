@@ -45,3 +45,15 @@
   .lead { font-size: 1rem; }
   .page-content:not(.page-content--workspace) { width: calc(100% - 2rem); padding-block: var(--space-4); }
 }
+/* Five links and the theme button share one row from 320px. */
+@media (max-width: 23rem) {
+  .site-header { column-gap: var(--space-1); padding-inline: var(--space-2); }
+  .site-nav { font-size: 0.75rem; }
+  .nav-links { flex-wrap: nowrap; justify-content: space-between; column-gap: var(--space-1); }
+}
+/* Keep the brand, five links, and the theme button on one row from 601px to 704px. */
+@media (min-width: 37.51rem) and (max-width: 44rem) {
+  .site-header { column-gap: var(--space-2); padding-inline: var(--space-2); }
+  .site-nav { font-size: 0.875rem; }
+  .nav-links { column-gap: var(--space-2); }
+}

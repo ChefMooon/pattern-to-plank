@@ -411,13 +411,20 @@ type BoardStoreValue = ReturnType<typeof createBoardStore>['actions'] & {
   /** Session-only unit picked before any design is saved. */
   startUnit: UnitSystem
   setStartUnit: (unit: UnitSystem, message: string) => void
+  /** Set once the user chooses to continue without overwriting unreadable saved data. */
+  temporary: boolean
+  startTemporary: () => void
 }
 
 const BoardStoreContext = createContext<BoardStoreValue | null>(null)
 
 export function BoardStoreProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => createBoardStore(deviceStorage()))
-  const [startUnit, setStartUnitState] = useState<UnitSystem>('in')
+  const [startUnit, setStartUnitState] = useState<UnitSystem>(() => {
+    const { library, history } = store.getState()
+    return library.designs.find((design) => design.id === history.present.id)?.unit ?? 'in'
+  })
+  const [temporary, setTemporary] = useState(false)
   const { library, history, recovery, saveError, announcement, deletedElsewhere } = useSyncExternalStore(store.subscribe, store.getState)
 
   const setStartUnit = (unit: UnitSystem, message: string) => {
@@ -425,6 +432,8 @@ export function BoardStoreProvider({ children }: { children: ReactNode }) {
     setStartUnitState(unit)
     store.actions.announce(message)
   }
+
+  const startTemporary = () => setTemporary(true)
 
   // The browser sends this when another tab writes. A null key means all storage was cleared.
   useEffect(() => {
@@ -453,6 +462,8 @@ export function BoardStoreProvider({ children }: { children: ReactNode }) {
         deletedElsewhere,
         startUnit,
         setStartUnit,
+        temporary,
+        startTemporary,
       }}
     >
       {children}

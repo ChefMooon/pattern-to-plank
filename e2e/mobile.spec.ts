@@ -56,6 +56,11 @@ for (const [width, height] of [[320, 640], [375, 667], [390, 844], [768, 1024], 
       expect(await targetProblems(page)).toEqual([])
       expect(await page.getByRole('dialog').evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true)
 
+      await page.goto('/')
+      await expect(page.getByRole('heading', { level: 2, name: 'Your designs' })).toBeVisible()
+      expect(await targetProblems(page), 'returning /').toEqual([])
+      expect(await fitsWidth(page), 'returning /').toBe(true)
+
       for (const [path, title] of [['/recipe', PREP], ['/updates', 'Updates'], ['/about', 'About'], ['/missing', 'Page not found']] as const) {
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()

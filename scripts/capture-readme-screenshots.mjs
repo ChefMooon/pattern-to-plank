@@ -1,4 +1,4 @@
-// Captures the shipped home page in both themes. Run: npm run capture:readme-screenshots
+// Captures the Designer reached from the home page in both themes. Run: npm run capture:readme-screenshots
 // Outputs: docs/images/home-light.png and home-dark.png. Edit SCREEN to change the view.
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -23,8 +23,9 @@ try {
     const page = await context.newPage()
     await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'))
     await page.goto(`${origin}${SCREEN.route}`, { waitUntil: 'domcontentloaded', timeout: 90000 })
-    // An empty device opens on the starter picker.
+    // An empty device opens on the home page; pick a starter to reach the Designer.
     await page.getByRole('button', { name: SCREEN.heading }).click()
+    await page.waitForURL('**/design')
     await page.getByRole('heading', { name: SCREEN.heading }).waitFor()
     await page.evaluate(() => document.fonts.ready)
     const actual = await page.evaluate(() => document.documentElement.style.colorScheme)

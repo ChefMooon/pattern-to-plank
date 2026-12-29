@@ -8,7 +8,8 @@ It is in early development: you can design strip cutting boards and print their 
 
 ## Features
 
-- **Designer** (`/`): start from one of three example boards or a blank one, then edit face-grain or edge-grain strips directly. Drag to reorder and resize with a mouse or touch, use the keyboard, or type exact sizes in inches or millimetres. Every edit can be undone.
+- **Home** (`/`): continue the active design, reopen recent designs, browse all saved designs, or start a new board from an example, a blank board, or an imported file.
+- **Designer** (`/design`): edit face-grain or edge-grain strips directly. Drag to reorder and resize with a mouse or touch, use the keyboard, or type exact sizes in inches or millimetres. Every edit can be undone.
 - **Honest sizes:** saw kerf, jointing, flattening and end trim allowances are shown and editable. A board that does not fit the lumber stock stays drawable and says why.
 - **Recipe** (`/recipe`): strip list, material needed, stock layouts and build steps, printable in black and white. Prices are optional.
 - **Saved on your device:** several named designs with rename, duplicate, delete, and JSON export and import. There is no account and nothing is uploaded.
@@ -40,7 +41,7 @@ See [package.json](package.json) for the full list of npm scripts.
 | `npm run build` | Runs TypeScript checks and creates the static `dist/` bundle | Before local or production deployment |
 | `npm run test:e2e` | Runs Microsoft Edge Playwright browser journeys | After UI, routing, or interaction changes |
 
-End-to-end tests and screenshot capture use Microsoft Edge; if Edge is not installed, run `npx playwright install msedge` once. Playwright starts its own Vite server on `127.0.0.1:4186`; set `PLAYWRIGHT_PORT` to use another port. Use `npm run preview` to serve the production build locally on port 4185. Use `npm run test:watch` to watch component tests. `npm run capture:readme-screenshots` writes light and dark home page screenshots to `docs/images/`.
+End-to-end tests and screenshot capture use Microsoft Edge; if Edge is not installed, run `npx playwright install msedge` once. Playwright starts its own Vite server on `127.0.0.1:4186`; set `PLAYWRIGHT_PORT` to use another port. Use `npm run preview` to serve the production build locally on port 4185. Use `npm run test:watch` to watch component tests. `npm run capture:readme-screenshots` writes light and dark Designer screenshots (reached from the home page) to `docs/images/`.
 
 TanStack Router watches `src/routes/` and generates `src/routeTree.gen.ts`; edit route files rather than the generated tree.
 

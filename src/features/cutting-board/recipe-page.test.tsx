@@ -12,6 +12,7 @@ import { umFromInches, umFromMillimeters } from '@/domain/shared/units'
 import { BoardEditorPage } from './board-editor-page'
 import * as boardStore from './board-store'
 import { BoardStoreProvider } from './board-store'
+import { HomePage } from './home-page'
 import { RecipePage } from './recipe-page'
 
 const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() })
@@ -101,7 +102,8 @@ describe('recipe page', () => {
     expect(screen.getByText('This board cannot be built yet')).toBeInTheDocument()
     expect(screen.getByText('Not buildable yet', { selector: '.badge' })).toBeInTheDocument()
     expect(text()).toMatch(/Black Walnut stock is 1\/2" thick/)
-    expect(screen.getByRole('link', { name: 'Return to Designer' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Back to Designer' })).toHaveAttribute('href', '/design')
+    expect(screen.getByRole('link', { name: 'Return to Designer' })).toHaveAttribute('href', '/design')
     expect(screen.getByRole('heading', { level: 1, name: 'Walnut & Maple Prep Board' })).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Build steps' })).not.toBeInTheDocument()
@@ -191,7 +193,7 @@ describe('recipe page', () => {
   })
 
   it('uses the start unit chosen before visiting', async () => {
-    const { user, rerender } = open(<BoardEditorPage />)
+    const { user, rerender } = open(<HomePage />)
 
     await user.click(screen.getByRole('button', { name: 'mm' }))
     rerender(<RecipePage />)
@@ -276,7 +278,7 @@ describe('recipe page', () => {
 
     const notice = screen.getByText('Your saved data was not changed').closest('.alert')!
     expect(notice).toHaveTextContent('The board shown here is not your saved design.')
-    expect(within(notice as HTMLElement).getByRole('link', { name: 'Go to the Designer' })).toHaveAttribute('href', '/')
+    expect(within(notice as HTMLElement).getByRole('link', { name: 'Go to the Designer' })).toHaveAttribute('href', '/design')
 
     await user.click(screen.getByRole('button', { name: 'mm' }))
     expect(localStorage.getItem(STORAGE_KEY)).toBe('{not json')

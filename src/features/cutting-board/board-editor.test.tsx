@@ -1,11 +1,13 @@
-import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider, RouterProvider } from '@tanstack/react-router'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ThemeProvider } from '@/components/theme-provider'
 import { EXAMPLE_BOARDS } from '@/domain/cutting-board/examples'
 import type { CuttingBoardDesignV1 } from '@/domain/cutting-board/types'
 import { STORAGE_KEY } from '@/domain/shared/storage'
+import { routeTree } from '@/routeTree.gen'
 import { BoardEditorPage } from './board-editor-page'
 import { BoardStoreProvider } from './board-store'
 
@@ -432,14 +434,25 @@ describe('toolbar', () => {
     expect(within(title()).getByText('Buildable')).toHaveClass('badge')
   })
 
-  it('shows the welcome view without a toolbar after a reset, and focuses its heading', async () => {
+  it('redirects to / without a toolbar after a reset', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
     localStorage.setItem(STORAGE_KEY, 'not json')
-    const { user } = open()
-    await user.click(button('Reset saved data'))
+    const user = userEvent.setup()
+    const appRouter = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ['/design'] }),
+    })
+    render(
+      <ThemeProvider>
+        <RouterProvider router={appRouter} />
+      </ThemeProvider>,
+    )
+    await user.click(await screen.findByRole('button', { name: 'Reset saved data' }))
     await user.click(button('Confirm'))
-    const heading = screen.getByRole('heading', { level: 1, name: 'Design a cutting board and print the shop plan' })
-    expect(heading).toHaveFocus()
+    await waitFor(() => expect(appRouter.state.location.pathname).toBe('/'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Design a cutting board and print the shop plan' })).toBeInTheDocument()
     expect(document.querySelector('.editor__toolbar')).not.toBeInTheDocument()
+    vi.unstubAllGlobals()
   })
 
   it('renames via Enter, undoes, rejects blank Enter, and reverts on Escape', async () => {

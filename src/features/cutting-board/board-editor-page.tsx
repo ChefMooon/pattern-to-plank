@@ -1,6 +1,7 @@
 // The designer workspace: toolbar, buildability status, board drawing and inspector, with the
-// first-open welcome view and the notice for saved data that cannot be read.
-import { ArrowClockwise, ArrowCounterClockwise, CheckCircle, DownloadSimple, FlipVertical, FolderOpen, PencilSimple, Plus, SlidersHorizontal, Warning } from '@phosphor-icons/react'
+// notice for saved data that cannot be read.
+import { ArrowClockwise, ArrowCounterClockwise, CheckCircle, FlipVertical, FolderOpen, PencilSimple, Plus, SlidersHorizontal, Warning } from '@phosphor-icons/react'
+import { Navigate } from '@tanstack/react-router'
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -12,19 +13,18 @@ import { Spinner } from '@/components/ui/spinner'
 import { buildBoard3DLayout } from '@/domain/cutting-board/board-3d-model'
 import { isPalindrome, MAX_MIRROR_STRIPS, mirrorAndDouble, mirrorAroundCenter, reverseStrips } from '@/domain/cutting-board/editing'
 import type { BoardStrip, CuttingBoardDesignV1, GrainMode, SpeciesId, UnitSystem } from '@/domain/cutting-board/types'
-import type { LockedLibrary } from '@/domain/shared/storage'
 import { createId } from '@/domain/shared/id'
 import { speciesName } from '@/domain/shared/species'
 import { formatMeasurement, stepMeasurement, umFromInches, umFromMillimeters } from '@/domain/shared/units'
 import { BoardAxonometricSvg } from './board-axonometric-svg'
 import { BoardCanvas, BoardMiniature } from './board-canvas'
 import { useBoardStore } from './board-store'
-import { DesignsModal, downloadText } from './designs-modal'
+import { DesignsModal } from './designs-modal'
 import { money } from './money'
+import { isUnavailable, RecoveryNotice } from './recovery-notice'
 import { RenameField, useRenameTitle } from './rename-title'
 import { StripInspector } from './strip-inspector'
 import { usePhoneToolbar } from './use-phone-toolbar'
-import { WelcomeView } from './welcome-view'
 import './editor.css'
 
 /** The widest a step or a drag can take a strip, matching the typed limit. */
@@ -39,81 +39,6 @@ const isTextEntry = (target: EventTarget | null) =>
   target instanceof Element && target.matches('textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable]')
 
 const count = (amount: number, noun: string) => `${amount} ${noun}${amount === 1 ? '' : 's'}`
-
-const isUnavailable = (recovery: LockedLibrary | null) => recovery?.status === 'corrupt' && recovery.unavailable === true
-
-/** Says why nothing is being saved, and offers the ways on from there. */
-function RecoveryNotice({ onStart }: {
-  /** Absent once the temporary session has started. */
-  onStart?: () => void
-}) {
-  const { recovery, resetStorage } = useBoardStore()
-  const [confirming, setConfirming] = useState(false)
-  const resetRef = useRef<HTMLButtonElement>(null)
-  const cancelled = useRef(false)
-
-  useLayoutEffect(() => {
-    if (confirming || !cancelled.current) return
-    cancelled.current = false
-    resetRef.current?.focus()
-  }, [confirming])
-
-  if (!recovery) return null
-  const { raw } = recovery
-  const unavailable = isUnavailable(recovery)
-
-  return (
-    <div className="recovery">
-      <Alert variant="warning">
-        <p className="editor__alert-title"><Warning aria-hidden="true" weight="bold" />{!onStart ? 'Temporary session: changes are not saved' : unavailable ? 'Designs cannot be saved here' : 'Your saved data was not changed'}</p>
-        {unavailable ? (
-          <p>This browser is blocking storage or it is not working, so designs cannot be loaded or saved. Export any design you make here to keep it.</p>
-        ) : (
-          <p>
-            {recovery.status === 'newer-version'
-              ? 'Saved designs on this device were made by a newer version of Pattern to Plank. Update the app to open them.'
-              : recovery.reason}
-            {' '}The data on this device is preserved untouched. Export any design you make here to keep it.
-          </p>
-        )}
-      </Alert>
-      {confirming ? (
-        <div className="action-row" role="group" aria-label="Delete the saved data on this device?">
-          <p>Delete the saved data on this device? Download a backup first to keep a copy.</p>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              setConfirming(false)
-              resetStorage()
-            }}
-          >
-            Confirm
-          </Button>
-          <Button
-            autoFocus
-            variant="outline"
-            onClick={() => {
-              cancelled.current = true
-              setConfirming(false)
-            }}
-          >
-            Cancel
-          </Button>
-        </div>
-      ) : (
-        <div className="action-row">
-          {onStart && <Button onClick={onStart}>Start temporary session</Button>}
-          {raw && (
-            <Button variant="outline" onClick={() => downloadText('pattern-to-plank-backup.json', raw)}>
-              <DownloadSimple aria-hidden="true" />Download backup
-            </Button>
-          )}
-          {!unavailable && <Button ref={resetRef} variant="outline" onClick={() => setConfirming(true)}>Reset saved data</Button>}
-        </div>
-      )}
-    </div>
-  )
-}
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const board3DViewportLoader = {
@@ -215,7 +140,7 @@ export class Board3DErrorBoundary extends Component<Board3DErrorBoundaryProps, B
 }
 
 export function BoardEditorPage() {
-  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, deletedElsewhere, updateDesign, renameDesign, undo, redo, announce } = useBoardStore()
+  const { previewDesign: design, recipe, savedDesigns, recovery, canUndo, canRedo, saveError, announcement, deletedElsewhere, temporary, startTemporary, updateDesign, renameDesign, undo, redo, announce } = useBoardStore()
   const { strips, unit, grain } = design
   const phoneToolbar = usePhoneToolbar()
   const renameButtonRef = useRef<HTMLButtonElement>(null)
@@ -252,7 +177,6 @@ export function BoardEditorPage() {
   }
 
   const [designsOpen, setDesignsOpen] = useState(false)
-  const [temporary, setTemporary] = useState(false)
   const blocked = recovery !== null && !temporary
   // A design deleted in another tab stays on screen rather than giving way to the picker.
   const picking = !recovery && savedDesigns.length === 0 && !deletedElsewhere
@@ -269,7 +193,7 @@ export function BoardEditorPage() {
     lastView.current = view
   }, [view])
 
-  // Closing the dialog after the last design is deleted leaves focus on body because its opener is gone.
+  // Closing the dialog without a focused opener leaves focus on body; move it to the heading when staying on /design.
   const wasDesignsOpen = useRef(designsOpen)
   useEffect(() => {
     if (wasDesignsOpen.current && !designsOpen && document.activeElement === document.body) headingRef.current?.focus()
@@ -441,6 +365,10 @@ export function BoardEditorPage() {
     }
   }
 
+  if (picking && !designsOpen) {
+    return <Navigate to="/" replace />
+  }
+
   return (
     <div className="editor">
       {!picking && (
@@ -455,93 +383,93 @@ export function BoardEditorPage() {
             )}
             {!blocked && <Badge variant={recipe.buildable ? 'success' : 'error'}>{recipe.buildable ? 'Buildable' : 'Not buildable'}</Badge>}
           </div>
-          {!blocked && <>
-          <div className="editor__toolbar-row editor__toolbar-row--view">
-            <div className="editor__segment" role="group" aria-label="Grain">
-              {GRAINS.map(([value, short, suffix]) => (
-                <Button
-                  key={value}
-                  variant={grain === value ? 'default' : 'outline'}
-                  aria-pressed={grain === value}
-                  onClick={() => updateDesign({ ...design, grain: value }, `Grain set to ${(short + suffix).toLowerCase()}.`)}
-                >
-                  <span>{short}<span className="editor__grain-suffix">{suffix}</span></span>
+          {!blocked && (
+            <>
+              <div className="editor__toolbar-row editor__toolbar-row--view">
+                <div className="editor__segment" role="group" aria-label="Grain">
+                  {GRAINS.map(([value, short, suffix]) => (
+                    <Button
+                      key={value}
+                      variant={grain === value ? 'default' : 'outline'}
+                      aria-pressed={grain === value}
+                      onClick={() => updateDesign({ ...design, grain: value }, `Grain set to ${(short + suffix).toLowerCase()}.`)}
+                    >
+                      <span>{short}<span className="editor__grain-suffix">{suffix}</span></span>
+                    </Button>
+                  ))}
+                </div>
+                <div className="editor__segment editor__segment--view" role="group" aria-label="View">
+                  <Button
+                    ref={view2DButtonRef}
+                    className="mono"
+                    variant={viewMode === '2d' ? 'default' : 'outline'}
+                    aria-pressed={viewMode === '2d'}
+                    onClick={() => selectViewMode('2d')}
+                  >
+                    2D
+                  </Button>
+                  <Button
+                    className="mono"
+                    variant={viewMode === '3d' ? 'default' : 'outline'}
+                    aria-pressed={viewMode === '3d'}
+                    onClick={() => selectViewMode('3d')}
+                  >
+                    3D
+                  </Button>
+                </div>
+                <div className="editor__segment editor__segment--unit" role="group" aria-label="Units">
+                  {UNITS.map(([value, message]) => (
+                    <Button
+                      key={value}
+                      className="mono"
+                      variant={unit === value ? 'default' : 'outline'}
+                      aria-pressed={unit === value}
+                      onClick={() => updateDesign({ ...design, unit: value }, message)}
+                    >
+                      {value}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <div className="action-row editor__toolbar-row editor__toolbar-row--actions">
+                <Button variant="outline" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
+                  <ArrowCounterClockwise aria-hidden="true" />
                 </Button>
-              ))}
-            </div>
-            <div className="editor__segment editor__segment--view" role="group" aria-label="View">
-              <Button
-                ref={view2DButtonRef}
-                className="mono"
-                variant={viewMode === '2d' ? 'default' : 'outline'}
-                aria-pressed={viewMode === '2d'}
-                onClick={() => selectViewMode('2d')}
-              >
-                2D
-              </Button>
-              <Button
-                className="mono"
-                variant={viewMode === '3d' ? 'default' : 'outline'}
-                aria-pressed={viewMode === '3d'}
-                onClick={() => selectViewMode('3d')}
-              >
-                3D
-              </Button>
-            </div>
-            <div className="editor__segment editor__segment--unit" role="group" aria-label="Units">
-              {UNITS.map(([value, message]) => (
-                <Button
-                  key={value}
-                  className="mono"
-                  variant={unit === value ? 'default' : 'outline'}
-                  aria-pressed={unit === value}
-                  onClick={() => updateDesign({ ...design, unit: value }, message)}
-                >
-                  {value}
+                <Button variant="outline" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={redo}>
+                  <ArrowClockwise aria-hidden="true" />
                 </Button>
-              ))}
-            </div>
-          </div>
-          <div className="action-row editor__toolbar-row editor__toolbar-row--actions">
-            <Button variant="outline" size="icon" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={undo}>
-              <ArrowCounterClockwise aria-hidden="true" />
-            </Button>
-            <Button variant="outline" size="icon" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={redo}>
-              <ArrowClockwise aria-hidden="true" />
-            </Button>
-            <DropdownMenu
-              label="Symmetry"
-              icon={<FlipVertical aria-hidden="true" />}
-              className="editor__compact editor__symmetry"
-              items={symmetryItems}
-              disabled={strips.length === 0}
-            />
-            <Button className="editor__compact" onClick={addStrip}><Plus aria-hidden="true" /><span className="editor__compact-label">Add strip</span></Button>
-            {phoneToolbar && (
-              <>
-                <Button ref={renameButtonRef} variant="outline" size="icon" aria-label="Rename board" title="Rename board" disabled={rename.isEditing} onClick={rename.start}>
-                  <PencilSimple aria-hidden="true" />
-                </Button>
+                <DropdownMenu
+                  label="Symmetry"
+                  icon={<FlipVertical aria-hidden="true" />}
+                  className="editor__compact editor__symmetry"
+                  items={symmetryItems}
+                  disabled={strips.length === 0}
+                />
+                <Button className="editor__compact" onClick={addStrip}><Plus aria-hidden="true" /><span className="editor__compact-label">Add strip</span></Button>
+                {phoneToolbar && (
+                  <>
+                    <Button ref={renameButtonRef} variant="outline" size="icon" aria-label="Rename board" title="Rename board" disabled={rename.isEditing} onClick={rename.start}>
+                      <PencilSimple aria-hidden="true" />
+                    </Button>
+                    <Button variant="outline" className="editor__compact editor__designs" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" /><span className="editor__compact-label">Designs</span></Button>
+                  </>
+                )}
+              </div>
+              <ButtonLink to="/recipe" variant="outline" className="editor__recipe">View &amp; print recipe</ButtonLink>
+              {!phoneToolbar && (
                 <Button variant="outline" className="editor__compact editor__designs" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" /><span className="editor__compact-label">Designs</span></Button>
-              </>
-            )}
-          </div>
-          <ButtonLink to="/recipe" variant="outline" className="editor__recipe">View &amp; print recipe</ButtonLink>
-          {!phoneToolbar && (
-            <Button variant="outline" className="editor__compact editor__designs" onClick={() => setDesignsOpen(true)}><FolderOpen aria-hidden="true" /><span className="editor__compact-label">Designs</span></Button>
+              )}
+            </>
           )}
-          </>}
         </div>
       )}
 
       <p className="visually-hidden" role="status" aria-live="polite">{announcement}</p>
 
-      {picking ? (
-        <WelcomeView headingRef={headingRef} />
-      ) : blocked ? (
+      {!picking && (blocked ? (
         <div className="editor__intro">
           {saveError && <Alert variant="error" role="alert">{saveError}</Alert>}
-          <RecoveryNotice onStart={() => setTemporary(true)} />
+          <RecoveryNotice onStart={startTemporary} />
         </div>
       ) : (
         <div className="editor__workspace">
@@ -680,7 +608,7 @@ export function BoardEditorPage() {
             onDelete={deleteStrip}
           />
         </div>
-      )}
+      ))}
       {designsOpen && <DesignsModal onClose={() => setDesignsOpen(false)} />}
     </div>
   )

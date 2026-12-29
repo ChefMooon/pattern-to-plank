@@ -182,7 +182,7 @@ describe('updates routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Updates' })).toBeInTheDocument()
     const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
     expect(within(navigation).getAllByRole('link').map((link) => link.textContent))
-      .toEqual(['Designer', 'Recipe', 'Updates', 'About'])
+      .toEqual(['Home', 'Designer', 'Recipe', 'Updates', 'About'])
     expect(within(navigation).getByRole('link', { name: 'Updates' })).toHaveAttribute('aria-current', 'page')
     await waitFor(() => expect(document.title).toBe('Updates | Pattern to Plank'))
   })

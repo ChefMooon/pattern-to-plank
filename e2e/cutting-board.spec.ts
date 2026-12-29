@@ -38,6 +38,7 @@ test('first open offers the starter picker, and the picked board persists across
   expect(await saved(page)).toBeNull()
 
   await page.getByRole('button', { name: PREP }).click()
+  await expect(page).toHaveURL(/\/design$/)
   await expect(stripNames(page)).toHaveText(PREP_ORDER)
   await expect(boardWidth(page)).toHaveText('12 1/2"')
   const library = JSON.parse((await saved(page))!)
@@ -45,6 +46,7 @@ test('first open offers the starter picker, and the picked board persists across
   expect(library.designs.map((design: { name: string }) => design.name)).toEqual([PREP])
 
   await page.reload()
+  await expect(page).toHaveURL(/\/design$/)
   await expect(page.getByRole('heading', { level: 1, name: PREP })).toBeVisible()
   await expect(stripNames(page)).toHaveText(PREP_ORDER)
   expect(JSON.parse((await saved(page))!)).toEqual(library)
@@ -440,7 +442,7 @@ test.describe('touch', () => {
 test('two open tabs share saved designs without overwriting each other', async ({ page, context }) => {
   await startExample(page, PREP)
   const other = await context.newPage()
-  await other.goto('/')
+  await other.goto('/design')
   await expect(other.getByRole('heading', { level: 1, name: PREP })).toBeVisible()
 
   await page.getByRole('button', { name: 'Designs' }).click()
@@ -458,19 +460,13 @@ test('two open tabs share saved designs without overwriting each other', async (
   await expect(undoButton(page)).toBeDisabled()
 })
 
-test('at 320px the drawing scrolls inside its region while the page does not, and Preview sample recipe opens /recipe without saving', async ({ page }) => {
+test('at 320px the sample link opens /recipe without saving', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/')
-  const preview = page.getByRole('region', { name: 'What the shop recipe includes' })
-  await expect(preview).toBeVisible()
   expect(await fitsWidth(page)).toBe(true)
-
-  const scrollRegion = preview.locator('.recipe__scroll')
-  const overflows = await scrollRegion.evaluate((el) => el.scrollWidth > el.clientWidth)
-  expect(overflows).toBe(true)
   expect(await saved(page)).toBeNull()
 
-  await preview.getByRole('link', { name: 'Preview sample recipe' }).click()
+  await page.getByRole('link', { name: 'Preview sample recipe' }).click()
   await expect(page).toHaveURL(/\/recipe$/)
   await expect(page.getByRole('heading', { level: 1, name: PREP })).toBeVisible()
   expect(await saved(page)).toBeNull()
